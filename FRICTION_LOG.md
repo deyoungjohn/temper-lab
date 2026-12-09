@@ -59,3 +59,10 @@ Log every bug, wrong assumption, API quirk, tooling snag, or CI failure here alo
 - **Wrong Assumption / Root Cause:** Assumed OpenPineScript `Candle.time` used Unix seconds like Lightweight Charts `UTCTimestamp`. OpenPineScript interprets `time` in Unix milliseconds (matching TradingView Pine Script).
 - **Fix:** `runPineBacktest` in `packages/core/src/pine/runner.ts` converts second-based candle timestamps to milliseconds before `session.runHistory()` and normalizes returned trade/equity timestamps back to seconds.
 - **Prevention:** Verified by `clmm-and-gate.test.ts` where `in_us_session` (`hour(time, "UTC") >= 15 and hour(time, "UTC") < 21`) accurately skips `WEEKEND_CLOSED` bars and trades `US_MARKET_HOURS`.
+
+### [FL-007] `@solana/web3.js` `3.x` Node Engine & `rpc-websockets` `uuid` ESM Conflict on Node 18 (2026-12-09)
+- **Area:** Solana / Node Tooling
+- **Symptom:** Installing `@solana/web3.js@latest` (`3.2.1`) required Node `>= 20.18`, while `@solana/web3.js@1.95.8` pulled `rpc-websockets` with `uuid@11` which threw `ERR_REQUIRE_ESM` during Node 18 CJS test execution.
+- **Wrong Assumption / Root Cause:** Assumed `@solana/web3.js` transitive `uuid` dependency would resolve to a CommonJS-compatible version in Node 18.
+- **Fix:** Pinned `@solana/web3.js@1.95.8` in `packages/core/package.json` and added `"overrides": { "uuid": "8.3.2" }` in root `package.json` with regenerated `package-lock.json`.
+- **Prevention:** Verified all `@temper/core` tests (`17/17`), `@temper/worker`, and `@temper/web` build/typecheck pass cleanly under Node 18 and CI Node 20.

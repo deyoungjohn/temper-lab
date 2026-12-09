@@ -20,7 +20,7 @@ This file is the permanent, append-only institutional memory for all agents work
 ---
 
 ## Current Project State
-- **Active Phase:** Phase 3 — Real CLMM Depth Ladder & Dual-Window Solana Pre-Flight Gate (Complete; ready for Phase 4)
+- **Active Phase:** Phase 4 — 24/7 Autonomous Execution Worker, Risk Firewall & Jupiter Mainnet (Complete; ready for Phase 5)
 - **Target Release:** Solana xStocks Release (*Solana xStocks Trading & Risk Engine* — 100% single-track focus)
 - **Build Window:** v1 Sprint (Closes Target Release)
 - **API Plan:** Market Data Production Tier (500k monthly calls, 500 RPM, 10 WS, 100 subs/channel)
@@ -76,3 +76,16 @@ This file is the permanent, append-only institutional memory for all agents work
 - Implemented Module 2 (`packages/core/src/clmm/`): parallel quote ladder (`$100` → `$50K`), Auto-TWAP slicing planner, and UTC regime slippage model.
 - Implemented Module 4 (`packages/core/src/gate/`): 70/30 Dual-Window Pre-Flight Gate, immutable SHA-256 `thresholdsFingerprint`, 7-criteria evaluation, 3-line US session + volume diff generator, and 24h `GATE_PASS` minting/verification.
 - Added `/api/pools/[address]/depth`, `/api/gate/evaluate`, `ClmmDepthPanel`, and `PreFlightGatePanel` in `apps/web`.
+
+### 2026-12-09 — Phase 4: 24/7 Autonomous Execution Worker, Risk Firewall & Jupiter Mainnet
+- Synced both `temper-lab` and `temper` with `origin/main` via `git pull --ff-only origin main`.
+- Implemented Pre-Trade Risk Firewall (`packages/core/src/firewall/`) on branch `feat/phase4-worker-firewall-and-jupiter`:
+  - `ALLOWLISTED_XSTOCKS_MINTS` (USDC, wSOL, NVDAx, CRCLx, TSLAx, QQQx, SPYx, METAx, COINx, MSTRx, AMZNx, AAPLx).
+  - `evaluateRiskFirewall()` enforcing unexpired `GATE_PASS` (`script_sha256`, `pool_address`, `thresholds_fingerprint`, 24h TTL), allowlisted mints, daily loss kill-switch, per-trade notional cap, `$250K` liquidity floor, `±75 bps` basis cap, and Auto-TWAP slicing; emits `BlockedTradeRecord` (`savedByFirewall: true`).
+- Implemented Solana Mainnet Execution (`packages/core/src/solana/`):
+  - Compact SPL Memo v2 (`MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr`) receipt serializer/parser (`<= 566` UTF-8 bytes) with `buildMemoInstruction` and `parseMemoReceipt`.
+  - `loadScopedPolicyKeypair`, `fetchJupiterQuote`, `fetchJupiterSwapInstructions`, `buildVersionedSwapWithMemo` (with `AddressLookupTableAccount` resolution), and `executeScopedSwapWithMemo`.
+  - Pinned `@solana/web3.js@1.95.8` with root `"overrides": { "uuid": "8.3.2" }` for Node 18 CJS/ESM compatibility (`FL-007`).
+- Built 24/7 Worker (`apps/worker`): `MarketDataWsManager` (G1/G2 WebSocket channels with exponential backoff) and `HeadlessBarEvaluator` (closed-bar `runPineBacktest` + `evaluateRiskFirewall` + blocked-trade audit log + `TemperMemoReceipt`).
+- Added `/api/firewall/check` and `RiskFirewallPanel.tsx` in `apps/web` (wired into `PineTerminal.tsx`).
+- Verified `npm run clean && npm run build && npm run typecheck && npm test` (3/3 root tests, 17/17 `@temper/core` tests).
