@@ -45,3 +45,10 @@ Log every bug, wrong assumption, API quirk, tooling snag, or CI failure here alo
 - **Wrong Assumption / Root Cause:** Assumed `zip` CLI was pre-installed alongside `unzip`.
 - **Fix:** Use Python 3's built-in `zipfile` module (`ZIP_DEFLATED`) to wrap `.bundle` files into `.bundle.zip` archives.
 - **Prevention:** Standardize `.bundle.zip` creation in sandbox using `python3 -m zipfile` or a short Python snippet.
+
+### [FL-005] Sandbox `/working_dir` 388 MB Disk Limit (`ENOSPC` on `npm install`) (2026-12-09)
+- **Area:** Cloud Sandbox / Node Tooling
+- **Symptom:** Running `npm install` directly inside `/working_dir/c_249ca516999e5dbc/temper-lab/temper` failed with `ENOSPC` because `/dev/vdb` only has ~388 MB free, whereas `/` and `/tmp` have ~2.9–3.7 GB free.
+- **Wrong Assumption / Root Cause:** Assumed `/working_dir` had enough free space for `node_modules` and npm cache. Symlinking `node_modules` inside `/working_dir` also failed during npm operations.
+- **Fix:** Use `/tmp/temper-build` as the staging build/test directory (with `npm_config_cache=/tmp/.npm-cache`), syncing source files from `/working_dir/.../temper` into `/tmp/temper-build` before running `npm run clean && npm run build && npm run typecheck && npm test`. Keep `node_modules/` out of `/working_dir/.../temper`.
+- **Prevention:** Standardize all sandbox `npm install`, `build`, `typecheck`, and `test` runs in `/tmp/temper-build` and never commit `node_modules/`.

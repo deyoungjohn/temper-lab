@@ -20,7 +20,7 @@ This file is the permanent, append-only institutional memory for all agents work
 ---
 
 ## Current Project State
-- **Active Phase:** Phase 0 — Workspace Setup & Repo Bootstrap (Complete; ready for Phase 1)
+- **Active Phase:** Phase 1 — Monorepo App, CoinGecko Data Layer & Verified Fixtures (Complete; ready for Phase 2)
 - **Target Hackathon:** Long Tail: a CoinGecko API Hackathon on Solana (*Trading & Financial Markets with CoinGecko Data* — 100% single-track focus)
 - **Build Window:** Dec 9 – Dec 15, 2026 (Closes Dec 15, 23:59 UTC)
 - **API Plan:** CoinGecko Analyst Plan (500k monthly calls, 500 RPM, 10 WS, 100 subs/channel)
@@ -44,3 +44,15 @@ This file is the permanent, append-only institutional memory for all agents work
 - Created core governance and planning docs in `temper-lab`: `AGENTS.md`, `BUILD_PLAN.md`, `MEMORY.md`, `FRICTION_LOG.md`, `ORCHESTRATOR.md`, `Cloud-Mode.md`, plus `handoffs/`, `prompts/`, and customized WSL Cloud-Mode scripts (`scripts/fetch-temper-bundles.sh`, `scripts/apply-temper-bundles.sh`).
 - Bootstrapped `temper` `main` with initial root `package.json` (`clean`, `build`, `typecheck`, `test`), `.gitignore`, `.env.example`, `.github/workflows/ci.yml`, and `README.md`.
 - Verified local quality gate in `temper` and exported verified `.bundle.zip` archives for both repos.
+
+### 2026-12-09 — Phase 1: Monorepo App, CoinGecko Data Layer & Verified Fixtures
+- Synced both `temper-lab` and `temper` with `origin/main` via `git pull --ff-only origin main`.
+- Created npm workspace monorepo in `temper` (`@temper/core`, `@temper/web`, `@temper/worker`) on branch `feat/phase1-coingecko-data-layer` with `tsconfig.base.json` and `drizzle.config.ts`.
+- Implemented `@temper/core`:
+  - Server-only `CoinGeckoClient` (strict browser guard, `/liquidity_events` hard block, Analyst Plan TTL caching, automatic fixture fallback when `CG_PRO_API_KEY` is unset).
+  - Verified xStocks registry (8 primary + 2 secondary Raydium CLMM pools) with hard exclusion of Ondo `*on` tokens.
+  - Cross-venue basis (`computeBasisBps`) and UTC market regime classifier (`US_MARKET_HOURS`, `EXTENDED_HOURS`, `WEEKEND_CLOSED`).
+  - Upstash Redis cache wrapper with in-memory TTL fallback + Drizzle ORM Postgres schema (`strategies`, `gate_passes`, `passports`, `trades`, `blocked_trades`, `shadow_calibrations`, `fixtures`).
+- Added deterministic `/fixtures/` (`xstocks-pools.json`, `nvdax-ohlcv-1h.json`, `crclx-ohlcv-1h.json`, `nvdax-trades.json`, `nvdax-basis.json`).
+- Built `@temper/web` (Next.js 15 App Router UI + `/api/pools`, `/api/pools/[address]/ohlcv`, `/api/pools/[address]/basis`, `/api/health/coingecko`) and `@temper/worker` skeleton.
+- Verified `npm run clean && npm run build && npm run typecheck && npm test` (2/2 root tests, 6/6 `@temper/core` tests) and confirmed zero `CG_PRO_API_KEY` references in `apps/web/.next/static/`.

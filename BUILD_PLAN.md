@@ -6,7 +6,7 @@
 
 ---
 
-## Phase 0 — Workspace Setup, Governance & Repo Bootstrap (Dec 8–9)
+## Phase 0 — Workspace Setup, Governance & Repo Bootstrap (Dec 8–9) [COMPLETE]
 **Branches:** `chore/phase0-workspace-setup` (`temper-lab`) · initial `main` bootstrap (`temper`)
 
 ### Deliverables
@@ -20,7 +20,7 @@
 
 ---
 
-## Phase 1 — Monorepo App, CoinGecko Data Layer & Verified Fixtures (Day 1 · Dec 9)
+## Phase 1 — Monorepo App, CoinGecko Data Layer & Verified Fixtures (Day 1 · Dec 9) [COMPLETE]
 **Branch:** `feat/phase1-coingecko-data-layer`
 
 ### Deliverables
