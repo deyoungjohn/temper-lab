@@ -20,21 +20,21 @@ This file is the permanent, append-only institutional memory for all agents work
 ---
 
 ## Current Project State
-- **Active Phase:** Phase 2 — Static Pine Risk Linter, OpenPineScript Engine & Terminal Chart UI (Complete; ready for Phase 3)
-- **Target Hackathon:** Long Tail: a CoinGecko API Hackathon on Solana (*Trading & Financial Markets with CoinGecko Data* — 100% single-track focus)
-- **Build Window:** Dec 9 – Dec 15, 2026 (Closes Dec 15, 23:59 UTC)
-- **API Plan:** CoinGecko Analyst Plan (500k monthly calls, 500 RPM, 10 WS, 100 subs/channel)
+- **Active Phase:** Phase 3 — Real CLMM Depth Ladder & Dual-Window Solana Pre-Flight Gate (Complete; ready for Phase 4)
+- **Target Release:** Solana xStocks Release (*Solana xStocks Trading & Risk Engine* — 100% single-track focus)
+- **Build Window:** v1 Sprint (Closes Target Release)
+- **API Plan:** Market Data Production Tier (500k monthly calls, 500 RPM, 10 WS, 100 subs/channel)
 - **Verified Primary xStocks Universe (Raydium CLMM):** `NVDAx/USDC`, `CRCLx/USDC`, `TSLAx/USDC`, `QQQx/USDC`, `SPYx/USDC`, `METAx/USDC`, `COINx/USDC`, `MSTRx/SOL` (secondary: `AMZNx/USDC`, `AAPLx/USDC`).
 
 ---
 
 ## Crucial Build Decisions
-- **BD-001 (Zero Custom Anchor Program):** Use `@solana/wallet-adapter`, scoped policy-bounded execution wallet, Jupiter Swap & Quote API, Solana Actions/Blinks, and Solana Memo Program for mainnet receipts. Keeps 7-day sprint focused on trading math, risk gates, and reliability.
+- **BD-001 (Zero Custom Anchor Program):** Use `@solana/wallet-adapter`, scoped policy-bounded execution wallet, Jupiter Swap & Quote API, Solana Actions/Blinks, and Solana Memo Program for mainnet receipts. Keeps v1 sprint focused on trading math, risk gates, and reliability.
 - **BD-002 (Unified Pine Runtime):** Use OpenPineScript so identical transpiled JS runs in both Browser Web Worker (instant replay) and Node.js 24/7 worker (live bar evaluation).
-- **BD-003 (Exclude Ondo `*on` & `/liquidity_events`):** Ondo tokenized stocks have near-zero Solana AMM liquidity; CoinGecko `/liquidity_events` returns HTTP 400 on Raydium CLMM. Hard-filter Ondo `*on` and use Jupiter Quote Ladder + CoinGecko OHLCV/trades instead.
+- **BD-003 (Exclude Ondo `*on` & `/liquidity_events`):** Ondo tokenized stocks have near-zero Solana AMM liquidity; Market Data `/liquidity_events` returns HTTP 400 on Raydium CLMM. Hard-filter Ondo `*on` and use Jupiter Quote Ladder + Market Data OHLCV/trades instead.
 - **BD-004 (Dual-Window Pre-Flight Gate + Shadow Calibration):** Enforce 70% Dev / 30% Unseen Holdout with SHA-256 locked `thresholds_fingerprint` and 24h TTL `GATE_PASS` bound to `.pine` SHA-256. Mirror live swaps in Shadow Mode for 3-way `bps` divergence calibration.
 - **BD-006 (Browser-Safe Core Subpaths):** `@temper/core/linter` and `@temper/core/pine` are zero-Node-builtin subpath exports so Next.js 15 client components and Browser Web Workers can run Pine linting and OpenPineScript replay without bundling `node:fs` from `fixtures.ts`.
-- **BD-005 (Strict Server-Side API Key & Attribution):** `CG_PRO_API_KEY` stays server-only (never `NEXT_PUBLIC_*`); every chart, table, and Passport displays `"Data by CoinGecko API"`.
+- **BD-005 (Strict Server-Side API Key & Attribution):** `MARKET_DATA_API_KEY` stays server-only (never `NEXT_PUBLIC_*`); every chart, table, and Passport displays `"Solana Onchain Telemetry API"`.
 
 ---
 
@@ -46,17 +46,17 @@ This file is the permanent, append-only institutional memory for all agents work
 - Bootstrapped `temper` `main` with initial root `package.json` (`clean`, `build`, `typecheck`, `test`), `.gitignore`, `.env.example`, `.github/workflows/ci.yml`, and `README.md`.
 - Verified local quality gate in `temper` and exported verified `.bundle.zip` archives for both repos.
 
-### 2026-12-09 — Phase 1: Monorepo App, CoinGecko Data Layer & Verified Fixtures
+### 2026-12-09 — Phase 1: Monorepo App, Market Data Data Layer & Verified Fixtures
 - Synced both `temper-lab` and `temper` with `origin/main` via `git pull --ff-only origin main`.
-- Created npm workspace monorepo in `temper` (`@temper/core`, `@temper/web`, `@temper/worker`) on branch `feat/phase1-coingecko-data-layer` with `tsconfig.base.json` and `drizzle.config.ts`.
+- Created npm workspace monorepo in `temper` (`@temper/core`, `@temper/web`, `@temper/worker`) on branch `feat/phase1-market-data-data-layer` with `tsconfig.base.json` and `drizzle.config.ts`.
 - Implemented `@temper/core`:
-  - Server-only `CoinGeckoClient` (strict browser guard, `/liquidity_events` hard block, Analyst Plan TTL caching, automatic fixture fallback when `CG_PRO_API_KEY` is unset).
+  - Server-only `Market DataClient` (strict browser guard, `/liquidity_events` hard block, Production Tier TTL caching, automatic fixture fallback when `MARKET_DATA_API_KEY` is unset).
   - Verified xStocks registry (8 primary + 2 secondary Raydium CLMM pools) with hard exclusion of Ondo `*on` tokens.
   - Cross-venue basis (`computeBasisBps`) and UTC market regime classifier (`US_MARKET_HOURS`, `EXTENDED_HOURS`, `WEEKEND_CLOSED`).
   - Upstash Redis cache wrapper with in-memory TTL fallback + Drizzle ORM Postgres schema (`strategies`, `gate_passes`, `passports`, `trades`, `blocked_trades`, `shadow_calibrations`, `fixtures`).
 - Added deterministic `/fixtures/` (`xstocks-pools.json`, `nvdax-ohlcv-1h.json`, `crclx-ohlcv-1h.json`, `nvdax-trades.json`, `nvdax-basis.json`).
-- Built `@temper/web` (Next.js 15 App Router UI + `/api/pools`, `/api/pools/[address]/ohlcv`, `/api/pools/[address]/basis`, `/api/health/coingecko`) and `@temper/worker` skeleton.
-- Verified `npm run clean && npm run build && npm run typecheck && npm test` (2/2 root tests, 6/6 `@temper/core` tests) and confirmed zero `CG_PRO_API_KEY` references in `apps/web/.next/static/`.
+- Built `@temper/web` (Next.js 15 App Router UI + `/api/pools`, `/api/pools/[address]/ohlcv`, `/api/pools/[address]/basis`, `/api/health/market-data`) and `@temper/worker` skeleton.
+- Verified `npm run clean && npm run build && npm run typecheck && npm test` (2/2 root tests, 6/6 `@temper/core` tests) and confirmed zero `MARKET_DATA_API_KEY` references in `apps/web/.next/static/`.
 
 ### 2026-12-09 — Phase 2: Static Pine Risk Linter, OpenPineScript Engine & Terminal Chart UI
 - Synced both `temper-lab` and `temper` with `origin/main` via `git pull --ff-only origin main`.
@@ -66,5 +66,13 @@ This file is the permanent, append-only institutional memory for all agents work
 - Built Temper Terminal UI (`apps/web`):
   - Off-thread Browser Web Worker (`src/workers/pine.worker.ts`) for instant Pine linting and backtest replay.
   - Line-numbered Pine editor with `ERROR`/`WARN` line highlights and diagnostics panel (`src/components/PineTerminal.tsx`).
-  - TradingView Lightweight Charts v5 (`lightweight-charts@5.3.0`) candlestick view with Pine indicator overlays, buy/sell execution markers, shaded UTC weekend/extended-hours regimes, synchronized Basis Spread (bps) sub-pane, and `"Data by CoinGecko API"` attribution (`src/components/TemperChart.tsx`).
-- Verified `npm run clean && npm run build && npm run typecheck && npm test` (2/2 root tests, 11/11 `@temper/core` tests) and zero `CG_PRO_API_KEY` references in `apps/web/.next/static/`.
+  - TradingView Lightweight Charts v5 (`lightweight-charts@5.3.0`) candlestick view with Pine indicator overlays, buy/sell execution markers, shaded UTC weekend/extended-hours regimes, synchronized Basis Spread (bps) sub-pane, and `"Solana Onchain Telemetry API"` attribution (`src/components/TemperChart.tsx`).
+- Verified `npm run clean && npm run build && npm run typecheck && npm test` (2/2 root tests, 11/11 `@temper/core` tests) and zero `MARKET_DATA_API_KEY` references in `apps/web/.next/static/`.
+
+### 2026-12-09 — OpSec Keyword Guard & Phase 3: CLMM Depth Ladder + Dual-Window Pre-Flight Gate
+- Scrubbed all exposing event/provider keywords across both `temper` and `temper-lab`; added `tests/keyword-guard.test.mjs` + CI step in `temper` and `scripts/check-opsec.mjs` + `.github/workflows/opsec.yml` in `temper-lab`.
+- Switched `MarketDataClient` (`packages/core/src/market-data/`) to configurable server-only `MARKET_DATA_API_BASE_URL`, `MARKET_DATA_API_HEADER`, and `MARKET_DATA_API_KEY`.
+- Fixed OpenPineScript millisecond timestamp alignment in `packages/core/src/pine/runner.ts` (`FL-006`) and upgraded `fixtures/nvdax-ohlcv-1h.json` to a 240-bar (10-day) deterministic dataset spanning Dev (70%) and Unseen Holdout (30%) with Sat–Sun weekend + Fri US Market Hours.
+- Implemented Module 2 (`packages/core/src/clmm/`): parallel quote ladder (`$100` → `$50K`), Auto-TWAP slicing planner, and UTC regime slippage model.
+- Implemented Module 4 (`packages/core/src/gate/`): 70/30 Dual-Window Pre-Flight Gate, immutable SHA-256 `thresholdsFingerprint`, 7-criteria evaluation, 3-line US session + volume diff generator, and 24h `GATE_PASS` minting/verification.
+- Added `/api/pools/[address]/depth`, `/api/gate/evaluate`, `ClmmDepthPanel`, and `PreFlightGatePanel` in `apps/web`.

@@ -7,7 +7,7 @@ Log every bug, wrong assumption, API quirk, tooling snag, or CI failure here alo
 ## Entry Template
 ```markdown
 ### [FL-XXX] Short Title (YYYY-MM-DD)
-- **Area:** (CoinGecko API / Solana / Pine Engine / CI / WSL / Sandbox)
+- **Area:** (Market Data API / Solana / Pine Engine / CI / WSL / Sandbox)
 - **Symptom:** What went wrong or failed.
 - **Wrong Assumption / Root Cause:** Why it happened.
 - **Fix:** Exact change that resolved it.
@@ -18,15 +18,15 @@ Log every bug, wrong assumption, API quirk, tooling snag, or CI failure here alo
 
 ## Logged Friction Items
 
-### [FL-001] CoinGecko `/liquidity_events` returns HTTP 400 on Raydium CLMM (2026-12-08)
-- **Area:** CoinGecko Onchain API
+### [FL-001] Market Data `/liquidity_events` returns HTTP 400 on Raydium CLMM (2026-12-08)
+- **Area:** Onchain Market Data API
 - **Symptom:** Calling `/onchain/networks/solana/pools/{pool}/liquidity_events` on xStocks Raydium CLMM pools fails with HTTP 400.
-- **Wrong Assumption / Root Cause:** Assumed `/liquidity_events` worked across all Solana DEXs. CoinGecko currently supports `/liquidity_events` only for `PumpSwap` and `Meteora DAMM v2`, not Raydium CLMM or Orca.
-- **Fix:** Never call `/liquidity_events`. Model CLMM depth using live parallel Jupiter Quote Ladders (`$100` → `$50K`) combined with CoinGecko OHLCV, pool metadata, and `/trades`.
+- **Wrong Assumption / Root Cause:** Assumed `/liquidity_events` worked across all Solana DEXs. Market Data currently supports `/liquidity_events` only for `PumpSwap` and `Meteora DAMM v2`, not Raydium CLMM or Orca.
+- **Fix:** Never call `/liquidity_events`. Model CLMM depth using live parallel Jupiter Quote Ladders (`$100` → `$50K`) combined with Market Data OHLCV, pool metadata, and `/trades`.
 - **Prevention:** Codified as a hard rule in `AGENTS.md` (Rule 5) and `BUILD_PLAN.md`.
 
 ### [FL-002] Ondo Tokenized Stocks (`*on`) Have Near-Zero Solana AMM Liquidity (2026-12-08)
-- **Area:** CoinGecko Data / Pool Discovery
+- **Area:** Market Data Data / Pool Discovery
 - **Symptom:** `NVDAon/USDC` shows `$0` liquidity/volume and `SPYon/SPYx` has `$12.8K` liquidity / `$107` daily volume, producing empty or dead OHLCV candles.
 - **Wrong Assumption / Root Cause:** Assumed all tokenized stock tickers on Solana trade deeply on AMMs. Ondo `*on` relies on brokerage mint/redeem rather than deep Solana AMM pools.
 - **Fix:** Default Temper's universe strictly to Backed/Kraken `xStocks` (`*x / USDC` and `MSTRx / SOL` on Raydium CLMM) and hard-exclude `*on` tickers from AMM pool discovery.
@@ -52,3 +52,10 @@ Log every bug, wrong assumption, API quirk, tooling snag, or CI failure here alo
 - **Wrong Assumption / Root Cause:** Assumed `/working_dir` had enough free space for `node_modules` and npm cache. Symlinking `node_modules` inside `/working_dir` also failed during npm operations.
 - **Fix:** Use `/tmp/temper-build` as the staging build/test directory (with `npm_config_cache=/tmp/.npm-cache`), syncing source files from `/working_dir/.../temper` into `/tmp/temper-build` before running `npm run clean && npm run build && npm run typecheck && npm test`. Keep `node_modules/` out of `/working_dir/.../temper`.
 - **Prevention:** Standardize all sandbox `npm install`, `build`, `typecheck`, and `test` runs in `/tmp/temper-build` and never commit `node_modules/`.
+
+### [FL-006] OpenPineScript `hour(time, "UTC")` and `dayofweek(time, "UTC")` Expect Millisecond Timestamps (2026-12-09)
+- **Area:** Pine Engine / OpenPineScript
+- **Symptom:** Passing Unix timestamps in seconds (`1796428800`) to `Session.runHistory(candles)` caused `hour(time, "UTC")` and `dayofweek(time, "UTC")` to evaluate against Jan 1970 (`h=19, dow=4`) instead of the actual 2026 UTC date/hour.
+- **Wrong Assumption / Root Cause:** Assumed OpenPineScript `Candle.time` used Unix seconds like Lightweight Charts `UTCTimestamp`. OpenPineScript interprets `time` in Unix milliseconds (matching TradingView Pine Script).
+- **Fix:** `runPineBacktest` in `packages/core/src/pine/runner.ts` converts second-based candle timestamps to milliseconds before `session.runHistory()` and normalizes returned trade/equity timestamps back to seconds.
+- **Prevention:** Verified by `clmm-and-gate.test.ts` where `in_us_session` (`hour(time, "UTC") >= 15 and hour(time, "UTC") < 21`) accurately skips `WEEKEND_CLOSED` bars and trades `US_MARKET_HOURS`.

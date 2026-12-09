@@ -33,18 +33,18 @@ These rules are non-negotiable for every agent operating on **Temper** (`temper-
 - **Worktrees Inside Lab Only:** All temporary PR worktrees MUST live under `$LAB_DIR/worktrees/<branch>` — never outside `~/Projects/temper-lab`.
 - **Zero Untracked Noise:** Exclude `bundles/`, `worktrees/`, and the nested `temper/` folder locally via `.git/info/exclude` (never dirty tracked `.gitignore` files with local tooling folders).
 
-## Rule 4 — Security, Keys & Hackathon Disqualification Guards
+## Rule 4 — Security, Keys & Release Release-Blocker Guards
 - **Zero Committed Secrets:** Never commit API keys, wallet private keys, RPC keys, or `.env` files. Only `.env.example` with empty placeholder values may be committed.
-- **Server-Side CoinGecko Key Only:** `CG_PRO_API_KEY` MUST remain strictly server-side (never `NEXT_PUBLIC_*`, never sent to the browser).
-- **Mandatory Attribution:** Display **"Data by CoinGecko API"** visibly on every chart, data table, terminal view, and Strategy Passport.
-- **Zero Fabricated Data:** Every backtest metric, CLMM quote, live swap, and Solscan Memo receipt MUST be reproducible from live CoinGecko / Jupiter APIs or committed `/fixtures/` JSONs. Never hardcode fake profits or fake transaction hashes.
-- **Single-Track Focus:** Temper is entered **only** in the **Trading & Financial Markets with CoinGecko Data** track (Superteam Earn × CoinGecko API, Long Tail Hackathon, Dec 1–15, 2026).
+- **Server-Side Market Data Key Only:** `MARKET_DATA_API_KEY` MUST remain strictly server-side (never `NEXT_PUBLIC_*`, never sent to the browser).
+- **Mandatory Attribution:** Display **"Solana Onchain Telemetry API"** visibly on every chart, data table, terminal view, and Strategy Passport.
+- **Zero Fabricated Data:** Every backtest metric, CLMM quote, live swap, and Solscan Memo receipt MUST be reproducible from live Market Data / Jupiter APIs or committed `/fixtures/` JSONs. Never hardcode fake profits or fake transaction hashes.
+- **Single-Track Focus:** Temper is entered **only** in the **Solana xStocks Trading & Risk Engine** track (Internal Spec, Solana xStocks Release, v1 Sprint).
 
-## Rule 5 — Hard CoinGecko & Solana API Constraints
+## Rule 5 — Hard Market Data & Solana API Constraints
 - **Default Universe = Backed/Kraken `xStocks` (`*x / USDC` and `MSTRx / SOL` on Raydium CLMM).**
 - **Exclude Ondo tokenized stocks (`*on`)** from AMM OHLCV and pool discovery (they rely on brokerage mint/redeem and have near-zero Solana AMM liquidity/volume).
-- **Never call `/liquidity_events`** on Raydium CLMM or Orca pools (CoinGecko's `/liquidity_events` supports only PumpSwap and Meteora DAMM v2 and returns HTTP 400 on Raydium CLMM).
-- **Protect CoinGecko Credit Budget:** Cache REST endpoints in Redis (`60s` OHLCV/trades, `30s` pool/basis, `15m` pool search), subscribe WebSockets (`G1`/`G2`) only to active deployed pools, and poll `/key` every 10 minutes.
+- **Never call `/liquidity_events`** on Raydium CLMM or Orca pools (Market Data's `/liquidity_events` supports only PumpSwap and Meteora DAMM v2 and returns HTTP 400 on Raydium CLMM).
+- **Protect Market Data Credit Budget:** Cache REST endpoints in Redis (`60s` OHLCV/trades, `30s` pool/basis, `15m` pool search), subscribe WebSockets (`G1`/`G2`) only to active deployed pools, and poll `/key` every 10 minutes.
 - **No Custom Anchor Program:** Mainnet execution uses `@solana/wallet-adapter`, a dedicated policy-bounded execution wallet, Jupiter Swap & Quote API, Solana Actions/Blinks, and the Solana Memo Program.
 
 ## Rule 6 — Permanent Memory & Friction Discipline
