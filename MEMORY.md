@@ -23,6 +23,7 @@ This file is the permanent, append-only institutional memory for all agents work
 - **Active Phase:** Phase 4 — 24/7 Autonomous Execution Worker, Risk Firewall & Jupiter Mainnet (Complete; ready for Phase 5)
 - **Target Release:** Solana xStocks Release (*Solana xStocks Trading & Risk Engine* — 100% single-track focus)
 - **Build Window:** v1 Sprint (Closes Target Release)
+- **Production Domain:** `temper.incepture.dev` (Vercel staging preview: `temper-puce.vercel.app`)
 - **API Plan:** Market Data Production Tier (500k monthly calls, 500 RPM, 10 WS, 100 subs/channel)
 - **Verified Primary xStocks Universe (Raydium CLMM):** `NVDAx/USDC`, `CRCLx/USDC`, `TSLAx/USDC`, `QQQx/USDC`, `SPYx/USDC`, `METAx/USDC`, `COINx/USDC`, `MSTRx/SOL` (secondary: `AMZNx/USDC`, `AAPLx/USDC`).
 
@@ -89,3 +90,9 @@ This file is the permanent, append-only institutional memory for all agents work
 - Built 24/7 Worker (`apps/worker`): `MarketDataWsManager` (G1/G2 WebSocket channels with exponential backoff) and `HeadlessBarEvaluator` (closed-bar `runPineBacktest` + `evaluateRiskFirewall` + blocked-trade audit log + `TemperMemoReceipt`).
 - Added `/api/firewall/check` and `RiskFirewallPanel.tsx` in `apps/web` (wired into `PineTerminal.tsx`).
 - Verified `npm run clean && npm run build && npm run typecheck && npm test` (3/3 root tests, 17/17 `@temper/core` tests).
+
+### 2026-12-09 — Live Vercel Polish Hotfix (`fix/live-vercel-polish`)
+- Cloud-browser inspection of `temper-puce.vercel.app` caught 3 live-only issues (`FL-009`):
+  - Increased live `getPoolOhlcv()` `limit` from `100` to `500` bars (~21 days on `1h`) so the 30% Unseen Holdout spans full US Market Hours + weekend regimes.
+  - Sanitized `NaN` metrics (`winRate`, `profitFactor`, `sharpeRatio`) to finite `0` in `packages/core/src/pine/runner.ts` + regression test.
+  - Fixed `Single-shot OK` badge overlap over `Cap (bps)` input in `apps/web/src/components/ClmmDepthPanel.tsx`.

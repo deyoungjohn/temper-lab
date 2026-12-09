@@ -73,3 +73,10 @@ Log every bug, wrong assumption, API quirk, tooling snag, or CI failure here alo
 - **Wrong Assumption / Root Cause:** Assumed `session.runHistory()` appended open entries to `sim.trades` immediately. OpenPineScript only records closed round-trips in `sim.trades` and tracks newly opened positions in `sim.position` (`entryTime`, `size`, `avgPrice`).
 - **Fix:** Exposed `openPosition` (normalized to Unix seconds) on `PineExecutionResult` in `packages/core/src/pine/runner.ts` and updated `HeadlessBarEvaluator.evaluateClosedBars()` in `apps/worker/src/evaluator.ts` to inspect `sim.openPosition` for live `BUY`/`SELL` entries alongside `sim.trades` for exits. Also added `HTTP 400` payload validation to `POST /api/firewall/check`.
 - **Prevention:** Added regression test `runPineBacktest exposes live openPosition on entry bar before trade closes` in `packages/core/src/tests/firewall-and-solana.test.ts` and verified live HTTP + Worker E2E suite.
+
+### [FL-009] Live Vercel Inspection: Short 100-Bar OHLCV Window, `NaN%` Win Rate, & CLMM Badge Overlap (2026-12-09)
+- **Area:** Live Market Data API / Pine Engine / Web UI
+- **Symptom:** Live cloud-browser inspection of `temper-puce.vercel.app` showed: (1) 30% Unseen Holdout had `0` closed trades on live `1h` data because only 100 bars (~4 days) were fetched; (2) `WIN RATE` displayed `NaN%` when `closedTrades === 0`; (3) the green `Single-shot OK` badge overlapped the `Cap (bps)` input in `ClmmDepthPanel`.
+- **Wrong Assumption / Root Cause:** Fixture data had 240 bars (10 days), while `MarketDataClient.getPoolOhlcv()` hardcoded `limit=100`; OpenPineScript returns `percentProfitable: NaN` for 0 closed trades; `ClmmDepthPanel` used a tight 2-column grid for 4 inline controls + status badge.
+- **Fix:** Increased live OHLCV `limit` from `100` to `500` (~21 days on `1h`), sanitized all numeric performance metrics with `Number.isFinite()` in `packages/core/src/pine/runner.ts`, and refactored `ClmmDepthPanel` controls to a stacked `flex-col` layout.
+- **Prevention:** Added regression test verifying 0-trade scripts emit finite numeric metrics (`0`, never `NaN`) in `firewall-and-solana.test.ts`.
