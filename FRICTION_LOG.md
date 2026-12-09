@@ -66,3 +66,10 @@ Log every bug, wrong assumption, API quirk, tooling snag, or CI failure here alo
 - **Wrong Assumption / Root Cause:** Assumed `@solana/web3.js` transitive `uuid` dependency would resolve to a CommonJS-compatible version in Node 18.
 - **Fix:** Pinned `@solana/web3.js@1.95.8` in `packages/core/package.json` and added `"overrides": { "uuid": "8.3.2" }` in root `package.json` with regenerated `package-lock.json`.
 - **Prevention:** Verified all `@temper/core` tests (`17/17`), `@temper/worker`, and `@temper/web` build/typecheck pass cleanly under Node 18 and CI Node 20.
+
+### [FL-008] OpenPineScript Live Entry Positions Live in `sim.position`, Not `sim.trades` (2026-12-09)
+- **Area:** Pine Engine / 24/7 Execution Worker
+- **Symptom:** End-to-end testing of `HeadlessBarEvaluator` on the exact entry bar of a strategy returned `signalDetected: "NONE"` instead of `"BUY"`.
+- **Wrong Assumption / Root Cause:** Assumed `session.runHistory()` appended open entries to `sim.trades` immediately. OpenPineScript only records closed round-trips in `sim.trades` and tracks newly opened positions in `sim.position` (`entryTime`, `size`, `avgPrice`).
+- **Fix:** Exposed `openPosition` (normalized to Unix seconds) on `PineExecutionResult` in `packages/core/src/pine/runner.ts` and updated `HeadlessBarEvaluator.evaluateClosedBars()` in `apps/worker/src/evaluator.ts` to inspect `sim.openPosition` for live `BUY`/`SELL` entries alongside `sim.trades` for exits. Also added `HTTP 400` payload validation to `POST /api/firewall/check`.
+- **Prevention:** Added regression test `runPineBacktest exposes live openPosition on entry bar before trade closes` in `packages/core/src/tests/firewall-and-solana.test.ts` and verified live HTTP + Worker E2E suite.
