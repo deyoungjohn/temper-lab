@@ -105,3 +105,10 @@ This file is the permanent, append-only institutional memory for all agents work
   3. Cleared stale Pre-Flight Gate state (`gateEval`, `lastEvaluatedSource`) on pool or preset switch in `PineTerminal`.
 - Shipped sticky BeUI-tabs marketing suite (`/`, `/for-traders`, `/docs`, `/demo`) and floating-card App Shell (`/app`, `/app/strategies`, `/app/markets`, `/app/firewall`, `/app/passports`, `/app/settings`) with SSR cookie sidebar persistence.
 - Verified `next build` (14 routes), `typecheck`, 3/3 root tests + OpSec guard, 19/19 `@temper/core` tests, zero client `MARKET_DATA_API_KEY` leaks, zero Google Fonts requests, and `HTTP 200` on all 10 routes.
+
+## Phase 5.2 — TradingView UI Upgrade, Anti-Shake App Shell, IDE Editor & Chart Switches (2026-12-09)
+- Upgraded `DESIGN.md` to Stitch-compatible TradingView palette (`#131722` / `#1E222D` dark, `#FFFFFF` / `#F0F3FA` light, `#2962FF` Electric Blue, `#089981` bull teal, `#F23645` bear coral, `#FB8C00` amber, `#7B61FF` passport violet).
+- Eliminated App Shell horizontal jitter via `scrollbar-gutter: stable; overflow-y: scroll`, smooth `layoutId` spring sidebar active pill, and zero-shift opacity route fade.
+- Built `MotionPagination` (`<= 10` rows per page enforced globally on Simulated Fills, Blocked-Trade Audit Log, and `/app/markets`) and consolidated scattered terminal cards into a unified horizontal BeUI `<Tabs sound>` analysis dock.
+- Defaulted live terminal timeframe to `15m` so the US-Session Guarded preset passes `7/7` Pre-Flight Gate criteria on live `NVDAx` out of the box.
+- Replaced the left editor + separate linter card with full-height syntax-highlighted `PineCodeEditor` (`whitespace-pre` aligned gutter, Copy button, folded compact linter status bar) matching the exact height of the chart + KPI strip, and added per-indicator/overlay toggle switches (`Fast EMA`, `Slow EMA`, `Sessions`, `Basis Pane`, `Markers`) to `TemperChart`.
