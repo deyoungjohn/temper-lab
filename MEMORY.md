@@ -96,3 +96,12 @@ This file is the permanent, append-only institutional memory for all agents work
   - Increased live `getPoolOhlcv()` `limit` from `100` to `500` bars (~21 days on `1h`) so the 30% Unseen Holdout spans full US Market Hours + weekend regimes.
   - Sanitized `NaN` metrics (`winRate`, `profitFactor`, `sharpeRatio`) to finite `0` in `packages/core/src/pine/runner.ts` + regression test.
   - Fixed `Single-shot OK` badge overlap over `Cap (bps)` input in `apps/web/src/components/ClmmDepthPanel.tsx`.
+
+## Phase 5 — Design System, Marketing Suite, App Shell & Live-Data Fixes (2026-12-09)
+- Authored `DESIGN.md` specifying neutral monochrome B&W light/dark tokens, hardcoded self-hosted `@fontsource/inter` (zero Google Fonts), BeUI `ThemeToggle` (rectangle View Transitions API reveal), BeUI `MorphSelect`, BeUI `Tabs` with Web Audio tactile sound, and the Solverr floating-card App Shell.
+- Fixed 3 live-data edge cases discovered on staging:
+  1. Widened 3-line US session guard (`13:00–22:00 UTC` Mon–Fri, `vol_floor = 0.35`) so live `1h` 30% unseen holdout closes trades and unlocks `GATE_PASS`.
+  2. Sanity-guarded `globalRefPriceUsd` (`ratio 0.5–2.0`) in `MarketDataClient` to eliminate `METAx` basis spread collision.
+  3. Cleared stale Pre-Flight Gate state (`gateEval`, `lastEvaluatedSource`) on pool or preset switch in `PineTerminal`.
+- Shipped sticky BeUI-tabs marketing suite (`/`, `/for-traders`, `/docs`, `/demo`) and floating-card App Shell (`/app`, `/app/strategies`, `/app/markets`, `/app/firewall`, `/app/passports`, `/app/settings`) with SSR cookie sidebar persistence.
+- Verified `next build` (14 routes), `typecheck`, 3/3 root tests + OpSec guard, 19/19 `@temper/core` tests, zero client `MARKET_DATA_API_KEY` leaks, zero Google Fonts requests, and `HTTP 200` on all 10 routes.
