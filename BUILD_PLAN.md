@@ -45,7 +45,7 @@
 
 ---
 
-## Phase 2 — Static Pine Risk Linter, OpenPineScript Engine & Terminal Chart UI (Day 2 · Dec 10)
+## Phase 2 — Static Pine Risk Linter, OpenPineScript Engine & Terminal Chart UI (Day 2 · Dec 10) [COMPLETE]
 **Branch:** `feat/phase2-pine-engine-and-charts`
 
 ### Deliverables
