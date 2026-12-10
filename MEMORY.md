@@ -160,3 +160,15 @@ This file is the permanent, append-only institutional memory for all agents work
   - Wired live `meta.reserveInUsd` and request `timeframe` into `POST /api/gate/evaluate`.
 - **Reproducible Seeded Passports (`packages/core/src/shadow/passports.ts`):** Replaced static hardcoded metrics (`42.15`, `133.81`, `* 1.0004`) with deterministic `evaluatePreFlightGate()` computation on `1h` fixture bars for `nvda-us-session-v1` and `tsla-session-v1`.
 - **Verification:** `npm run clean && npm run build && npm run typecheck && npm test` passed (`3/3` root + OpSec guard, `23/23` `@temper/core` tests including new Sprint 2 regression tests).
+
+### 2026-12-10 — Sprint 3: Real Solana VersionedTransaction Blinks, SPL Memo Anchoring & Long-Tail Pool Search (`fix/sprint3-solana-blink-and-search`)
+- **Real Serialized Solana `VersionedTransaction` in Blinks (`packages/core/src/solana/jupiter.ts`, `apps/web/src/app/api/actions/mirror/[passportId]/route.ts`):**
+  - Fixed Jupiter Swap V1 endpoint paths (`/quote` and `/swap-instructions` with optional `x-api-key`) in `jupiter.ts`.
+  - Added `buildMemoAnchorTransaction()` and `buildBlinkMirrorTransaction()` returning genuine binary serialized Solana `VersionedTransaction`s (Jupiter Swap V1 + SPL Memo v2 in `mirror` mode, or pure SPL Memo v2 Gate Pass Anchor in `anchor` mode / fallback) compatible with Dial.to and Phantom deserialization.
+  - Added `"Anchor Memo (0 USDC)"` action (`?mode=anchor`) to `GET /api/actions/mirror/[passportId]`.
+- **Onchain Memo Anchoring & Solscan Receipts (`apps/web/src/app/api/passports/[id]/anchor/route.ts`, `apps/web/src/components/PassportAnchorActions.tsx`, `apps/web/src/app/passport/[id]/page.tsx`):**
+  - Added `recordPassportAnchorSignature()` in `passports.ts` + `POST /api/passports/[id]/anchor` to persist confirmed Solana transaction signatures.
+  - Mounted `<PassportAnchorActions />` on `/passport/[id]` with **"Anchor Gate Pass Memo on Solana"** (browser wallet `signAndSendTransaction` on real binary `VersionedTransaction`), **"Open in Dial.to Blink"**, and clickable `https://solscan.io/tx/<sig>` receipt display.
+- **Long-Tail Solana Pool Search (`apps/web/src/components/PineTerminal.tsx`):**
+  - Wired `GET /api/pools?query=<q>` (`MarketDataClient.searchSolanaPools()`) and direct base58 Solana pool address paste into the Pine Terminal Control Bar so any user can search CoinGecko's onchain Solana pool index or paste any Solana pool address to backtest and gate-check against real history & liquidity.
+- **Verification:** `npm run clean && npm run build && npm run typecheck && npm test` passed (`3/3` root + OpSec guard, `24/24` `@temper/core` tests including `VersionedTransaction.deserialize()` round-trip verification).
