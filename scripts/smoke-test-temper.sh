@@ -74,7 +74,8 @@ if nvdax:
     check(c == 200 and len(bars) > 0, "GET /api/pools/NVDAx/ohlcv?15m", f"HTTP {c} | bars={len(bars)} | source={d.get('source')}")
 
     c, _, b = req(f"/api/pools/{nvdax}/basis")
-    d = json.loads(b).get("basis", {}) if c == 200 else {}
+    raw = json.loads(b) if c == 200 else {}
+    d = raw.get("basis", raw) if isinstance(raw, dict) else {}
     check(c == 200 and "basisBps" in d, "GET /api/pools/NVDAx/basis", f"HTTP {c} | basisBps={d.get('basisBps')} | poolPx={d.get('solanaPoolPriceUsd')} | refPx={d.get('globalRefPriceUsd')}")
 
     c, _, b = req(f"/api/pools/{nvdax}/depth")
