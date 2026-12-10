@@ -71,7 +71,15 @@ cmd_setup() {
   run_ssh "bash -s" -- "$REPO_URL" "$APP_DIR" "$BRANCH" <<'REMOTE'
 set -euo pipefail
 [ -s "$HOME/.nvm/nvm.sh" ] && source "$HOME/.nvm/nvm.sh" || true
-export PATH="$HOME/.npm-global/bin:$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
+[ -f "$HOME/.profile" ] && source "$HOME/.profile" || true
+export PATH="$HOME/.volta/bin:$HOME/.fnm:$HOME/.local/share/fnm:$HOME/.npm-global/bin:$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
+NPM_PREFIX_BIN="$(npm prefix -g 2>/dev/null || true)/bin"
+[ -d "$NPM_PREFIX_BIN" ] && export PATH="$NPM_PREFIX_BIN:$PATH"
+pm2() {
+  local bin
+  bin="$(type -P pm2 || true)"
+  if [ -n "$bin" ]; then "$bin" "$@"; else npx -y pm2 "$@"; fi
+}
 REPO_URL="$1"; APP_DIR="$2"; BRANCH="$3"
 
 if ! command -v node >/dev/null 2>&1 || [ "$(node -v | sed 's/^v//' | cut -d. -f1)" -lt 20 ]; then
@@ -102,7 +110,15 @@ REMOTE
   run_ssh "bash -s" -- "$APP_DIR" "$DOMAIN" "$PORT" <<'REMOTE'
 set -euo pipefail
 [ -s "$HOME/.nvm/nvm.sh" ] && source "$HOME/.nvm/nvm.sh" || true
-export PATH="$HOME/.npm-global/bin:$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
+[ -f "$HOME/.profile" ] && source "$HOME/.profile" || true
+export PATH="$HOME/.volta/bin:$HOME/.fnm:$HOME/.local/share/fnm:$HOME/.npm-global/bin:$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
+NPM_PREFIX_BIN="$(npm prefix -g 2>/dev/null || true)/bin"
+[ -d "$NPM_PREFIX_BIN" ] && export PATH="$NPM_PREFIX_BIN:$PATH"
+pm2() {
+  local bin
+  bin="$(type -P pm2 || true)"
+  if [ -n "$bin" ]; then "$bin" "$@"; else npx -y pm2 "$@"; fi
+}
 APP_DIR="$1"; DOMAIN="$2"; PORT="$3"
 cd "${APP_DIR}"
 [ -f ".env.local" ] || { cp .env.example .env.local && chmod 600 .env.local; }
@@ -186,7 +202,15 @@ cmd_update() {
   run_ssh "bash -s" -- "$APP_DIR" "$BRANCH" "$PORT" <<'REMOTE'
 set -euo pipefail
 [ -s "$HOME/.nvm/nvm.sh" ] && source "$HOME/.nvm/nvm.sh" || true
-export PATH="$HOME/.npm-global/bin:$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
+[ -f "$HOME/.profile" ] && source "$HOME/.profile" || true
+export PATH="$HOME/.volta/bin:$HOME/.fnm:$HOME/.local/share/fnm:$HOME/.npm-global/bin:$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
+NPM_PREFIX_BIN="$(npm prefix -g 2>/dev/null || true)/bin"
+[ -d "$NPM_PREFIX_BIN" ] && export PATH="$NPM_PREFIX_BIN:$PATH"
+pm2() {
+  local bin
+  bin="$(type -P pm2 || true)"
+  if [ -n "$bin" ]; then "$bin" "$@"; else npx -y pm2 "$@"; fi
+}
 APP_DIR="$1"; BRANCH="$2"; PORT="$3"
 cd "${APP_DIR}"
 
@@ -238,7 +262,15 @@ cmd_env() {
   run_ssh "bash -s" -- "$APP_DIR" "$PORT" <<'REMOTE'
 set -euo pipefail
 [ -s "$HOME/.nvm/nvm.sh" ] && source "$HOME/.nvm/nvm.sh" || true
-export PATH="$HOME/.npm-global/bin:$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
+[ -f "$HOME/.profile" ] && source "$HOME/.profile" || true
+export PATH="$HOME/.volta/bin:$HOME/.fnm:$HOME/.local/share/fnm:$HOME/.npm-global/bin:$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
+NPM_PREFIX_BIN="$(npm prefix -g 2>/dev/null || true)/bin"
+[ -d "$NPM_PREFIX_BIN" ] && export PATH="$NPM_PREFIX_BIN:$PATH"
+pm2() {
+  local bin
+  bin="$(type -P pm2 || true)"
+  if [ -n "$bin" ]; then "$bin" "$@"; else npx -y pm2 "$@"; fi
+}
 APP_DIR="$1"; PORT="$2"
 cd "${APP_DIR}"
 set -a; source .env.local; set +a
@@ -254,7 +286,15 @@ cmd_status() {
   run_ssh "bash -s" -- "$APP_DIR" "$DOMAIN" "$PORT" <<'REMOTE'
 set -euo pipefail
 [ -s "$HOME/.nvm/nvm.sh" ] && source "$HOME/.nvm/nvm.sh" || true
-export PATH="$HOME/.npm-global/bin:$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
+[ -f "$HOME/.profile" ] && source "$HOME/.profile" || true
+export PATH="$HOME/.volta/bin:$HOME/.fnm:$HOME/.local/share/fnm:$HOME/.npm-global/bin:$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
+NPM_PREFIX_BIN="$(npm prefix -g 2>/dev/null || true)/bin"
+[ -d "$NPM_PREFIX_BIN" ] && export PATH="$NPM_PREFIX_BIN:$PATH"
+pm2() {
+  local bin
+  bin="$(type -P pm2 || true)"
+  if [ -n "$bin" ]; then "$bin" "$@"; else npx -y pm2 "$@"; fi
+}
 APP_DIR="$1"; DOMAIN="$2"; PORT="$3"
 echo "==> Commit:  $(git -C "${APP_DIR}" log -n 1 --oneline 2>/dev/null || echo 'not installed')"
 echo "==> Caddy:   $(sudo systemctl is-active caddy 2>/dev/null || echo 'inactive')"
@@ -293,7 +333,15 @@ cmd_backup() {
   run_ssh "bash -s" -- "$APP_DIR" "$BACKUP_DIR" "$archive" <<'REMOTE'
 set -euo pipefail
 [ -s "$HOME/.nvm/nvm.sh" ] && source "$HOME/.nvm/nvm.sh" || true
-export PATH="$HOME/.npm-global/bin:$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
+[ -f "$HOME/.profile" ] && source "$HOME/.profile" || true
+export PATH="$HOME/.volta/bin:$HOME/.fnm:$HOME/.local/share/fnm:$HOME/.npm-global/bin:$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
+NPM_PREFIX_BIN="$(npm prefix -g 2>/dev/null || true)/bin"
+[ -d "$NPM_PREFIX_BIN" ] && export PATH="$NPM_PREFIX_BIN:$PATH"
+pm2() {
+  local bin
+  bin="$(type -P pm2 || true)"
+  if [ -n "$bin" ]; then "$bin" "$@"; else npx -y pm2 "$@"; fi
+}
 APP_DIR="$1"; BACKUP_DIR="$2"; ARCHIVE="$3"
 sudo mkdir -p "${BACKUP_DIR}" && sudo chown -R "$USER:$USER" "${BACKUP_DIR}"
 STAGE="$(mktemp -d)"; trap 'rm -rf "$STAGE"' EXIT
@@ -320,7 +368,15 @@ cmd_rollback() {
   run_ssh "bash -s" -- "$APP_DIR" "$target" "$PORT" <<'REMOTE'
 set -euo pipefail
 [ -s "$HOME/.nvm/nvm.sh" ] && source "$HOME/.nvm/nvm.sh" || true
-export PATH="$HOME/.npm-global/bin:$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
+[ -f "$HOME/.profile" ] && source "$HOME/.profile" || true
+export PATH="$HOME/.volta/bin:$HOME/.fnm:$HOME/.local/share/fnm:$HOME/.npm-global/bin:$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
+NPM_PREFIX_BIN="$(npm prefix -g 2>/dev/null || true)/bin"
+[ -d "$NPM_PREFIX_BIN" ] && export PATH="$NPM_PREFIX_BIN:$PATH"
+pm2() {
+  local bin
+  bin="$(type -P pm2 || true)"
+  if [ -n "$bin" ]; then "$bin" "$@"; else npx -y pm2 "$@"; fi
+}
 APP_DIR="$1"; TARGET="$2"; PORT="$3"
 cd "${APP_DIR}"
 git checkout "${TARGET}"
