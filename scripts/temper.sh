@@ -26,6 +26,7 @@ Usage: temper.sh <flag> [arg]
   --setup               Initial Lightsail bootstrap (Node 20, pm2, Caddy append-only, clone, env, build, start)
   --update              Pull latest main, build, reload temper-web & temper-worker, verify /api/health
   --env [file]          Upload .env.local (chmod 600) and reload temper-web & temper-worker
+  --smoke [url]         Run full 23-point UI + API smoke test (default: https://temper.incepture.dev)
   --status              Show commit, temper pm2 apps, Caddy, disk/RAM, /api/health & /api/webhook/tv
   --logs [web|worker|caddy]
                         Tail logs for Temper only (default: temper-web + temper-worker)
@@ -278,7 +279,12 @@ export PORT="${PORT}"
 pm2 reload temper-web --update-env
 pm2 reload temper-worker --update-env
 pm2 save
-curl -fsS "http://127.0.0.1:${PORT}/api/health" && echo ""
+for i in $(seq 1 20); do
+  curl -fsS "http://127.0.0.1:${PORT}/api/health" && { echo ""; exit 0; }
+  sleep 0.5
+done
+echo "Health check timed out on port ${PORT} — run 'temper.sh --logs web'" >&2
+exit 1
 REMOTE
 }
 
@@ -394,6 +400,7 @@ case "${1:-}" in
   --setup|setup)       cmd_setup ;;
   --update|update|--deploy|deploy) cmd_update ;;
   --env|env)           cmd_env "${2:-}" ;;
+  --smoke|smoke)       bash "$(dirname "$(readlink -f "$0")")/smoke-test-temper.sh" "${2:-https://${DOMAIN}}" ;;
   --status|status)     cmd_status ;;
   --logs|logs)         cmd_logs "${2:-all}" ;;
   --restart|restart)   cmd_restart ;;
