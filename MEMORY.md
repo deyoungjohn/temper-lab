@@ -151,3 +151,12 @@ This file is the permanent, append-only institutional memory for all agents work
   - **Sprint 2 (Next):** Fix inverted flagship demo (default `1h` timeframe so 500 bars cover ~21 days / 3 weekends; verify Naive 24/7 fails holdout and US Session Guarded passes with real holdout trades; guard diagnostic diff against suggesting already-active filters).
   - **Sprint 3:** Real serialized Solana `VersionedTransaction` + SPL Memo v2 in `POST /api/actions/mirror/[passportId]`, verifiable Solscan Memo receipt on `/passport/[id]`, and `searchSolanaPools()` wired into the terminal pool selector.
   - **Sprint 4:** UI polish (`8` vs `10` pool count, sticky `NVDAx Basis` label, `/app/settings` dropdown overflow, tab clipping, `"Ondo *on"` wording) + README screenshots + Phase 7 demo script.
+
+### 2026-12-10 — Sprint 2: Fix Inverted Flagship Demo & Reproducible Seeded Passports (`fix/sprint2-flagship-demo`)
+- **Default Timeframe Switched to `1h`:** Updated `PineTerminal.tsx`, `/app/page.tsx`, `/demo/page.tsx`, `/api/passports`, `calibration.ts`, and `passports.ts` from `15m` to `1h` so 500 bars (~21 days) always span ~3 full weekends and the 30% unseen holdout (~6.25 days) always covers both a full Sat–Sun weekend and ~4.25 US market sessions.
+- **Preset & Gate Diagnostic Fixes (`packages/core/src/pine/presets.ts`, `packages/core/src/gate/evaluator.ts`, `apps/web/src/app/api/gate/evaluate/route.ts`):**
+  - Aligned `us-session-guarded` preset window to `13:00–22:00 UTC` Mon–Fri (matching `applySessionVolumeFilterDiff`) so EST/EDT open & close liquidity crossovers execute cleanly in holdout.
+  - Added `hasSessionVolumeFilter()` (recognizing snake_case, camelCase, and structural `hour()`+`dayofweek`+`ta.sma(volume)` guards) and gated `suggestedPatch` on actual session/slippage/weekend/basis/drawdown failures so an already-guarded or 0-trade strategy never receives a duplicate session-filter suggestion.
+  - Wired live `meta.reserveInUsd` and request `timeframe` into `POST /api/gate/evaluate`.
+- **Reproducible Seeded Passports (`packages/core/src/shadow/passports.ts`):** Replaced static hardcoded metrics (`42.15`, `133.81`, `* 1.0004`) with deterministic `evaluatePreFlightGate()` computation on `1h` fixture bars for `nvda-us-session-v1` and `tsla-session-v1`.
+- **Verification:** `npm run clean && npm run build && npm run typecheck && npm test` passed (`3/3` root + OpSec guard, `23/23` `@temper/core` tests including new Sprint 2 regression tests).
