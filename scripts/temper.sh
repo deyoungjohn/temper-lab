@@ -1,0 +1,251 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# temper.sh — Simple AWS Lightsail CLI for Temper (uses `ssh lightsail`)
+# Chains cleanly with Cloud-Mode:
+#   fetch-temper-bundles.sh && apply-temper-bundles.sh && temper.sh --update
+
+SSH_HOST="${TEMPER_SSH_HOST:-lightsail}"
+REPO_URL="${TEMPER_REPO_URL:-https://github.com/deyoungjohn/temper.git}"
+APP_DIR="${TEMPER_APP_DIR:-/opt/temper}"
+BRANCH="${TEMPER_BRANCH:-main}"
+DOMAIN="${TEMPER_DOMAIN:-temper.incepture.dev}"
+LOCAL_ENV="${TEMPER_ENV_FILE:-$HOME/Projects/temper-lab/temper/.env.local}"
+BACKUP_DIR="${TEMPER_BACKUP_DIR:-/opt/temper-backups}"
+LOCAL_BACKUPS="${TEMPER_LOCAL_BACKUPS:-$HOME/Projects/temper-lab/backups}"
+
+usage() {
+  cat <<'EOF'
+Usage: temper.sh <flag> [arg]
+
+  --setup               Initial Lightsail bootstrap (Node 20, pm2, Caddy, clone, env, build, start)
+  --update              Pull latest main, build, reload pm2 & Caddy, verify /api/health
+  --env [file]          Upload .env.local (chmod 600) and reload pm2
+  --status              Show commit, pm2, Caddy, disk/RAM, /api/health & /api/webhook/tv
+  --logs [web|worker|caddy]
+                        Tail live logs (default: all pm2 logs)
+  --restart             Restart pm2 apps & reload Caddy
+  --backup              Create server backup (.env.local, Caddyfile, pm2, SHA, optional pg_dump) & pull locally
+  --rollback [ref]      Roll back to ref (default: HEAD~1), rebuild & reload
+  --ssh                 Open SSH shell in /opt/temper
+  -h, --help            Show this help
+
+Examples:
+  temper.sh --setup
+  fetch-temper-bundles.sh && apply-temper-bundles.sh && temper.sh --update
+  temper.sh --status
+  temper.sh --backup
+EOF
+}
+
+run_ssh() {
+  ssh -o ServerAliveInterval=30 -o ServerAliveCountMax=6 "$SSH_HOST" "$@"
+}
+
+push_env() {
+  local src="${1:-$LOCAL_ENV}"
+  local required="${2:-false}"
+  if [ -f "$src" ]; then
+    echo "==> Syncing $src -> ${SSH_HOST}:${APP_DIR}/.env.local"
+    run_ssh "mkdir -p '${APP_DIR}'"
+    scp -q "$src" "${SSH_HOST}:${APP_DIR}/.env.local"
+    run_ssh "chmod 600 '${APP_DIR}/.env.local'"
+  elif [ "$required" = "true" ]; then
+    echo "Error: env file not found: $src" >&2
+    exit 1
+  else
+    echo "==> No local $src found (keeping remote .env.local)"
+  fi
+}
+
+cmd_setup() {
+  echo "==> Bootstrapping Temper on ${SSH_HOST} (${DOMAIN})"
+  run_ssh "bash -s" -- "$REPO_URL" "$APP_DIR" "$BRANCH" <<'REMOTE'
+set -euo pipefail
+REPO_URL="$1"; APP_DIR="$2"; BRANCH="$3"
+
+if ! command -v node >/dev/null 2>&1 || [ "$(node -v | sed 's/^v//' | cut -d. -f1)" -lt 20 ]; then
+  curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+  sudo apt-get install -y nodejs
+fi
+command -v git >/dev/null 2>&1 || { sudo apt-get update && sudo apt-get install -y git; }
+command -v pm2 >/dev/null 2>&1 || sudo npm install -g pm2
+if ! command -v caddy >/dev/null 2>&1; then
+  sudo apt-get install -y debian-keyring debian-archive-keyring apt-transport-https curl
+  curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | sudo gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+  curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | sudo tee /etc/apt/sources.list.d/caddy-stable.list >/dev/null
+  sudo apt-get update && sudo apt-get install -y caddy
+fi
+
+if [ ! -d "${APP_DIR}/.git" ]; then
+  sudo mkdir -p "${APP_DIR}"
+  sudo chown -R "$USER:$USER" "${APP_DIR}"
+  git clone --branch "${BRANCH}" "${REPO_URL}" "${APP_DIR}"
+else
+  cd "${APP_DIR}"
+  git fetch origin "${BRANCH}" && git checkout "${BRANCH}" && git pull --ff-only origin "${BRANCH}"
+fi
+REMOTE
+
+  push_env "$LOCAL_ENV" "false"
+
+  run_ssh "bash -s" -- "$APP_DIR" "$DOMAIN" <<'REMOTE'
+set -euo pipefail
+APP_DIR="$1"; DOMAIN="$2"
+cd "${APP_DIR}"
+[ -f ".env.local" ] || { cp .env.example .env.local && chmod 600 .env.local; }
+
+npm ci
+npm run build
+
+set -a; source .env.local; set +a
+pm2 startOrReload deploy/lightsail/ecosystem.config.cjs --update-env
+pm2 save
+systemctl is-enabled "pm2-${USER}" >/dev/null 2>&1 || sudo env PATH="$PATH" pm2 startup systemd -u "$USER" --hp "$HOME" >/dev/null 2>&1 || true
+
+sed "s/temper\.incepture\.dev/${DOMAIN}/g" deploy/lightsail/Caddyfile | sudo tee /etc/caddy/Caddyfile >/dev/null
+sudo caddy validate --config /etc/caddy/Caddyfile
+sudo systemctl enable caddy >/dev/null 2>&1 || true
+sudo systemctl reload caddy || sudo systemctl restart caddy
+
+for i in $(seq 1 20); do
+  curl -fsS http://127.0.0.1:3000/api/health && { echo ""; exit 0; }
+  sleep 0.5
+done
+echo "Warning: /api/health did not respond in 10s — check 'temper.sh --logs'" >&2
+REMOTE
+}
+
+cmd_update() {
+  echo "==> Updating Temper on ${SSH_HOST} (${BRANCH})"
+  run_ssh "bash -s" -- "$APP_DIR" "$BRANCH" "$DOMAIN" <<'REMOTE'
+set -euo pipefail
+APP_DIR="$1"; BRANCH="$2"; DOMAIN="$3"
+cd "${APP_DIR}"
+
+PREV="$(git rev-parse --short HEAD)"
+git fetch origin "${BRANCH}"
+git checkout "${BRANCH}"
+git pull --ff-only origin "${BRANCH}"
+NEXT="$(git rev-parse --short HEAD)"
+echo "==> ${PREV} -> ${NEXT}"
+
+npm ci
+npm run build
+
+if [ -f ".env.local" ]; then set -a; source .env.local; set +a; fi
+pm2 startOrReload deploy/lightsail/ecosystem.config.cjs --update-env
+pm2 save
+
+if [ -f "deploy/lightsail/Caddyfile" ]; then
+  sed "s/temper\.incepture\.dev/${DOMAIN}/g" deploy/lightsail/Caddyfile | sudo tee /etc/caddy/Caddyfile >/dev/null
+  sudo caddy validate --config /etc/caddy/Caddyfile >/dev/null
+  sudo systemctl reload caddy || true
+fi
+
+for i in $(seq 1 20); do
+  curl -fsS http://127.0.0.1:3000/api/health && { echo ""; exit 0; }
+  sleep 0.5
+done
+echo "Health check failed!" >&2
+exit 1
+REMOTE
+}
+
+cmd_env() {
+  push_env "${1:-$LOCAL_ENV}" "true"
+  run_ssh "bash -s" -- "$APP_DIR" <<'REMOTE'
+set -euo pipefail
+cd "$1"
+set -a; source .env.local; set +a
+pm2 startOrReload deploy/lightsail/ecosystem.config.cjs --update-env
+pm2 save
+curl -fsS http://127.0.0.1:3000/api/health && echo ""
+REMOTE
+}
+
+cmd_status() {
+  run_ssh "bash -s" -- "$APP_DIR" "$DOMAIN" <<'REMOTE'
+set -euo pipefail
+APP_DIR="$1"; DOMAIN="$2"
+echo "==> Commit:  $(git -C "${APP_DIR}" log -n 1 --oneline 2>/dev/null || echo 'not installed')"
+echo "==> Caddy:   $(sudo systemctl is-active caddy 2>/dev/null || echo 'inactive')"
+echo "==> Disk:    $(df -h / | awk 'NR==2 {print $3 "/" $2 " (" $5 ")"}')"
+echo "==> Memory:  $(free -h | awk 'NR==2 {print $3 "/" $2}')"
+echo ""
+pm2 status || true
+echo ""
+echo "==> Health:  $(curl -sS http://127.0.0.1:3000/api/health || echo 'UNREACHABLE')"
+echo "==> Webhook: $(curl -sS http://127.0.0.1:3000/api/webhook/tv | head -c 220 || echo 'UNREACHABLE')"
+echo "==> HTTPS:   $(curl -sS --max-time 5 "https://${DOMAIN}/api/health" || echo 'PENDING')"
+REMOTE
+}
+
+cmd_logs() {
+  case "${1:-all}" in
+    web)    run_ssh -t "pm2 logs temper-web --lines 100" ;;
+    worker) run_ssh -t "pm2 logs temper-worker --lines 100" ;;
+    caddy)  run_ssh -t "sudo journalctl -u caddy -n 100 -f" ;;
+    *)      run_ssh -t "pm2 logs --lines 100" ;;
+  esac
+}
+
+cmd_restart() {
+  run_ssh "pm2 restart all --update-env && sudo systemctl reload caddy"
+}
+
+cmd_backup() {
+  local ts archive
+  ts="$(date -u +%Y%m%d-%H%M%S)"
+  archive="temper-backup-${ts}.tar.gz"
+  echo "==> Creating backup ${archive} on ${SSH_HOST}"
+  run_ssh "bash -s" -- "$APP_DIR" "$BACKUP_DIR" "$archive" <<'REMOTE'
+set -euo pipefail
+APP_DIR="$1"; BACKUP_DIR="$2"; ARCHIVE="$3"
+sudo mkdir -p "${BACKUP_DIR}" && sudo chown -R "$USER:$USER" "${BACKUP_DIR}"
+STAGE="$(mktemp -d)"; trap 'rm -rf "$STAGE"' EXIT
+[ -d "${APP_DIR}/.git" ] && git -C "${APP_DIR}" rev-parse HEAD > "${STAGE}/commit.sha"
+[ -f "${APP_DIR}/.env.local" ] && cp "${APP_DIR}/.env.local" "${STAGE}/.env.local"
+[ -f "/etc/caddy/Caddyfile" ] && sudo cp /etc/caddy/Caddyfile "${STAGE}/Caddyfile" && sudo chown "$USER:$USER" "${STAGE}/Caddyfile"
+[ -f "$HOME/.pm2/dump.pm2" ] && cp "$HOME/.pm2/dump.pm2" "${STAGE}/dump.pm2"
+if [ -f "${APP_DIR}/.env.local" ] && command -v pg_dump >/dev/null 2>&1; then
+  DB_URL="$(grep -E '^DATABASE_URL=' "${APP_DIR}/.env.local" | head -n 1 | cut -d= -f2- || true)"
+  [ -n "$DB_URL" ] && { pg_dump "$DB_URL" > "${STAGE}/database.sql" 2>/dev/null || true; }
+fi
+tar -czf "${BACKUP_DIR}/${ARCHIVE}" -C "${STAGE}" .
+chmod 600 "${BACKUP_DIR}/${ARCHIVE}"
+REMOTE
+  mkdir -p "$LOCAL_BACKUPS"
+  scp -q "${SSH_HOST}:${BACKUP_DIR}/${archive}" "${LOCAL_BACKUPS}/${archive}"
+  chmod 600 "${LOCAL_BACKUPS}/${archive}"
+  echo "==> Backup saved locally: ${LOCAL_BACKUPS}/${archive}"
+}
+
+cmd_rollback() {
+  local target="${1:-HEAD~1}"
+  echo "==> Rolling back ${SSH_HOST} to ${target}"
+  run_ssh "bash -s" -- "$APP_DIR" "$target" <<'REMOTE'
+set -euo pipefail
+cd "$1"
+git checkout "$2"
+npm ci && npm run build
+if [ -f ".env.local" ]; then set -a; source .env.local; set +a; fi
+pm2 startOrReload deploy/lightsail/ecosystem.config.cjs --update-env
+pm2 save
+curl -fsS http://127.0.0.1:3000/api/health && echo ""
+REMOTE
+}
+
+case "${1:-}" in
+  --setup|setup)       cmd_setup ;;
+  --update|update|--deploy|deploy) cmd_update ;;
+  --env|env)           cmd_env "${2:-}" ;;
+  --status|status)     cmd_status ;;
+  --logs|logs)         cmd_logs "${2:-all}" ;;
+  --restart|restart)   cmd_restart ;;
+  --backup|backup)     cmd_backup ;;
+  --rollback|rollback) cmd_rollback "${2:-HEAD~1}" ;;
+  --ssh|ssh)           exec ssh -t "$SSH_HOST" "cd '${APP_DIR}' 2>/dev/null || true; exec \$SHELL -l" ;;
+  -h|--help|help|"")   usage ;;
+  *)                   echo "Unknown flag: $1" >&2; usage; exit 1 ;;
+esac
