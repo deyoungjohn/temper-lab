@@ -20,7 +20,7 @@ This file is the permanent, append-only institutional memory for all agents work
 ---
 
 ## Current Project State
-- **Active Phase:** Phase 4 — 24/7 Autonomous Execution Worker, Risk Firewall & Jupiter Mainnet (Complete; ready for Phase 5)
+- **Active Phase:** Phase 5 — Shadow Mode Calibration, Strategy Passports, Blinks & Webhook Intake (Complete; ready for Phase 6)
 - **Target Release:** Solana xStocks Release (*Solana xStocks Trading & Risk Engine* — 100% single-track focus)
 - **Build Window:** v1 Sprint (Closes Target Release)
 - **Production Domain:** `temper.incepture.dev` (Vercel staging preview: `temper-puce.vercel.app`)
@@ -112,3 +112,16 @@ This file is the permanent, append-only institutional memory for all agents work
 - Built `MotionPagination` (`<= 10` rows per page enforced globally on Simulated Fills, Blocked-Trade Audit Log, and `/app/markets`) and consolidated scattered terminal cards into a unified horizontal BeUI `<Tabs sound>` analysis dock.
 - Defaulted live terminal timeframe to `15m` so the US-Session Guarded preset passes `7/7` Pre-Flight Gate criteria on live `NVDAx` out of the box.
 - Replaced the left editor + separate linter card with full-height syntax-highlighted `PineCodeEditor` (`whitespace-pre` aligned gutter, Copy button, folded compact linter status bar) matching the exact height of the chart + KPI strip, and added per-indicator/overlay toggle switches (`Fast EMA`, `Slow EMA`, `Sessions`, `Basis Pane`, `Markers`) to `TemperChart`.
+
+### 2026-12-10 — Phase 5: Shadow Mode Calibration, Strategy Passports, Blinks & Webhook Intake (`feat/phase5-shadow-passports-blinks`)
+- **Parallel Shadow Mode & 3-Way Reality Check (`packages/core/src/shadow/`):**
+  - Implemented `computeShadowRealityCheck()` comparing `Pine Bar-Close` vs. `Simulated CLMM Fill` vs. `Actual Jupiter Fill` (`simVsSignalBps`, `jupVsSignalBps`, `avgPriceDiffBps`, `executedQtyDiffPct`, `statusMatch`) with automatic calibration hints (`ALIGNED`, `UNDERESTIMATING_DRAG`, `OVERESTIMATING_DRAG`, `STATUS_MISMATCH`).
+- **Public Shareable Strategy Passports (`/passport/[id]`, `/api/passports`, `/api/passports/[id]`):**
+  - Seeded cryptographically aligned passports (`nvda-us-session-v1`, `tsla-session-v1` hashed from `us-session-guarded` source) plus runtime minting from any passing `GateEvaluationResult`.
+  - Public unauthenticated `/passport/[id]` page displaying `.pine` SHA-256, candle window hash, 7-Point Holdout Gate scorecard, 3-Way Shadow Reality Check, Solana Actions/Blink mirror endpoint, Enforced-by-Code vs. Measured Honesty Table, and `"Solana Onchain Telemetry"` attribution.
+  - Updated `/app/passports` with paginated `<PassportsTable />` (`<= 10` rows per page) linking to `/passport/[id]` and Blink JSON endpoints.
+- **Solana Actions / Blinks (`/api/actions/mirror/[passportId]`):**
+  - Spec-compliant `OPTIONS`/`GET`/`POST` endpoint returning `X-Action-Version: 2.1.3` and `X-Blockchain-Ids: solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp` CORS headers, `$25`/`$100`/custom USDC mirror actions, and unsigned SPL Memo v2 transaction envelopes gated by the `±75 bps` Risk Firewall.
+- **TradingView Webhook Intake & Free Auditor Simulator (`POST /api/webhook/tv`, `ShadowWebhookPanel.tsx`):**
+  - Zero-API-key outbound TradingView webhook receiver with optional self-generated `TEMPER_WEBHOOK_SECRET` verification, 1-click TradingView `alert_message` JSON generator, `"Simulate Live Alert (Clean)"` and `"Simulate +140 bps Breach"` buttons, `"Mint Shareable Passport"` button, and paginated Webhook Event Log (`<= 10` rows) in a 5th horizontal BeUI tab (`Shadow & Webhook`) in `PineTerminal`.
+- **Verification:** `npm run build`, `npm run typecheck`, `npm test` (3/3 root + OpSec guard, 22/22 `@temper/core` tests), live `next start` smoke tests (`HTTP 200` on `/passport/nvda-us-session-v1`, `/app/passports`, Blink `GET`/`POST`, `POST /api/webhook/tv` clean allow with 241-byte Memo v2 + `+140 bps` `BASIS_SPREAD_BREACH` block), and zero `MARKET_DATA_API_KEY` client leaks.

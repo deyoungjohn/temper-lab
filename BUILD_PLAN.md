@@ -112,7 +112,7 @@
 
 ---
 
-## Phase 5 — Shadow Mode Calibration, Strategy Passports, Blinks & Webhook Intake (Day 5 · Dec 13)
+## Phase 5 — Shadow Mode Calibration, Strategy Passports, Blinks & Webhook Intake (Day 5 · Dec 13) [COMPLETE]
 **Branch:** `feat/phase5-shadow-passports-blinks`
 
 ### Deliverables
