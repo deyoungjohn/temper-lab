@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# temper.sh — Simple AWS Lightsail CLI for Temper (uses `ssh lightsail`)
+# temper.sh — Shared-Server-Safe AWS Lightsail CLI for Temper (`ssh lightsail`)
+# - Append-only Caddyfile (backs up first, never overwrites other projects)
+# - Scoped pm2 commands (only touches temper-web & temper-worker, never `pm2 restart all`)
+# - Dedicated local port (default 3040 via TEMPER_PORT, avoids port 3000 collisions)
+#
 # Chains cleanly with Cloud-Mode:
 #   fetch-temper-bundles.sh && apply-temper-bundles.sh && temper.sh --update
 
@@ -10,6 +14,7 @@ REPO_URL="${TEMPER_REPO_URL:-https://github.com/deyoungjohn/temper.git}"
 APP_DIR="${TEMPER_APP_DIR:-/opt/temper}"
 BRANCH="${TEMPER_BRANCH:-main}"
 DOMAIN="${TEMPER_DOMAIN:-temper.incepture.dev}"
+PORT="${TEMPER_PORT:-3040}"
 LOCAL_ENV="${TEMPER_ENV_FILE:-$HOME/Projects/temper-lab/temper/.env.local}"
 BACKUP_DIR="${TEMPER_BACKUP_DIR:-/opt/temper-backups}"
 LOCAL_BACKUPS="${TEMPER_LOCAL_BACKUPS:-$HOME/Projects/temper-lab/backups}"
@@ -18,17 +23,20 @@ usage() {
   cat <<'EOF'
 Usage: temper.sh <flag> [arg]
 
-  --setup               Initial Lightsail bootstrap (Node 20, pm2, Caddy, clone, env, build, start)
-  --update              Pull latest main, build, reload pm2 & Caddy, verify /api/health
-  --env [file]          Upload .env.local (chmod 600) and reload pm2
-  --status              Show commit, pm2, Caddy, disk/RAM, /api/health & /api/webhook/tv
+  --setup               Initial Lightsail bootstrap (Node 20, pm2, Caddy append-only, clone, env, build, start)
+  --update              Pull latest main, build, reload temper-web & temper-worker, verify /api/health
+  --env [file]          Upload .env.local (chmod 600) and reload temper-web & temper-worker
+  --status              Show commit, temper pm2 apps, Caddy, disk/RAM, /api/health & /api/webhook/tv
   --logs [web|worker|caddy]
-                        Tail live logs (default: all pm2 logs)
-  --restart             Restart pm2 apps & reload Caddy
+                        Tail logs for Temper only (default: temper-web + temper-worker)
+  --restart             Restart temper-web & temper-worker only (leaves other server apps untouched)
   --backup              Create server backup (.env.local, Caddyfile, pm2, SHA, optional pg_dump) & pull locally
-  --rollback [ref]      Roll back to ref (default: HEAD~1), rebuild & reload
+  --rollback [ref]      Roll back to ref (default: HEAD~1), rebuild & reload Temper apps
   --ssh                 Open SSH shell in /opt/temper
   -h, --help            Show this help
+
+Environment overrides:
+  TEMPER_SSH_HOST=lightsail   TEMPER_DOMAIN=temper.incepture.dev   TEMPER_PORT=3040
 
 Examples:
   temper.sh --setup
@@ -59,7 +67,7 @@ push_env() {
 }
 
 cmd_setup() {
-  echo "==> Bootstrapping Temper on ${SSH_HOST} (${DOMAIN})"
+  echo "==> Bootstrapping Temper on ${SSH_HOST} (${DOMAIN} -> 127.0.0.1:${PORT})"
   run_ssh "bash -s" -- "$REPO_URL" "$APP_DIR" "$BRANCH" <<'REMOTE'
 set -euo pipefail
 REPO_URL="$1"; APP_DIR="$2"; BRANCH="$3"
@@ -89,38 +97,91 @@ REMOTE
 
   push_env "$LOCAL_ENV" "false"
 
-  run_ssh "bash -s" -- "$APP_DIR" "$DOMAIN" <<'REMOTE'
+  run_ssh "bash -s" -- "$APP_DIR" "$DOMAIN" "$PORT" <<'REMOTE'
 set -euo pipefail
-APP_DIR="$1"; DOMAIN="$2"
+APP_DIR="$1"; DOMAIN="$2"; PORT="$3"
 cd "${APP_DIR}"
 [ -f ".env.local" ] || { cp .env.example .env.local && chmod 600 .env.local; }
 
 npm ci
 npm run build
 
+# Start/reload ONLY temper-web (on dedicated PORT) and temper-worker
 set -a; source .env.local; set +a
-pm2 startOrReload deploy/lightsail/ecosystem.config.cjs --update-env
-pm2 save
-systemctl is-enabled "pm2-${USER}" >/dev/null 2>&1 || sudo env PATH="$PATH" pm2 startup systemd -u "$USER" --hp "$HOME" >/dev/null 2>&1 || true
+export PORT="${PORT}"
 
-sed "s/temper\.incepture\.dev/${DOMAIN}/g" deploy/lightsail/Caddyfile | sudo tee /etc/caddy/Caddyfile >/dev/null
-sudo caddy validate --config /etc/caddy/Caddyfile
-sudo systemctl enable caddy >/dev/null 2>&1 || true
-sudo systemctl reload caddy || sudo systemctl restart caddy
+if pm2 describe temper-web >/dev/null 2>&1; then
+  pm2 delete temper-web >/dev/null 2>&1 || true
+fi
+pm2 start "${APP_DIR}/apps/web/node_modules/.bin/next" \
+  --name temper-web \
+  --cwd "${APP_DIR}/apps/web" \
+  --max-memory-restart 900M \
+  -- start -H 127.0.0.1 -p "${PORT}"
+
+if pm2 describe temper-worker >/dev/null 2>&1; then
+  pm2 reload temper-worker --update-env
+else
+  pm2 start "${APP_DIR}/apps/worker/dist/index.js" \
+    --name temper-worker \
+    --cwd "${APP_DIR}/apps/worker" \
+    --max-memory-restart 512M
+fi
+pm2 save
+
+# Append-only Caddyfile update (never overwrites existing sites!)
+CADDYFILE="/etc/caddy/Caddyfile"
+sudo touch "${CADDYFILE}"
+if sudo grep -qF "${DOMAIN}" "${CADDYFILE}"; then
+  echo "==> Caddy block for ${DOMAIN} already exists in ${CADDYFILE} — leaving untouched (append-only)."
+else
+  BACKUP="${CADDYFILE}.bak.$(date -u +%Y%m%d-%H%M%S)"
+  sudo cp "${CADDYFILE}" "${BACKUP}"
+  echo "==> Backed up ${CADDYFILE} -> ${BACKUP}"
+
+  sudo tee -a "${CADDYFILE}" >/dev/null <<EOF
+
+# BEGIN TEMPER (${DOMAIN})
+${DOMAIN} {
+  encode zstd gzip
+
+  reverse_proxy 127.0.0.1:${PORT} {
+    health_uri /api/health
+    health_interval 30s
+    health_timeout 5s
+  }
+
+  header {
+    Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+    X-Content-Type-Options "nosniff"
+    Referrer-Policy "strict-origin-when-cross-origin"
+  }
+}
+# END TEMPER (${DOMAIN})
+EOF
+
+  if ! sudo caddy validate --config "${CADDYFILE}"; then
+    echo "Caddy validation failed! Restoring ${BACKUP}..." >&2
+    sudo cp "${BACKUP}" "${CADDYFILE}"
+    exit 1
+  fi
+  sudo systemctl reload caddy
+  echo "==> Appended ${DOMAIN} -> 127.0.0.1:${PORT} and reloaded Caddy cleanly."
+fi
 
 for i in $(seq 1 20); do
-  curl -fsS http://127.0.0.1:3000/api/health && { echo ""; exit 0; }
+  curl -fsS "http://127.0.0.1:${PORT}/api/health" && { echo ""; exit 0; }
   sleep 0.5
 done
-echo "Warning: /api/health did not respond in 10s — check 'temper.sh --logs'" >&2
+echo "Warning: /api/health on port ${PORT} did not respond in 10s — check 'temper.sh --logs'" >&2
 REMOTE
 }
 
 cmd_update() {
-  echo "==> Updating Temper on ${SSH_HOST} (${BRANCH})"
-  run_ssh "bash -s" -- "$APP_DIR" "$BRANCH" "$DOMAIN" <<'REMOTE'
+  echo "==> Updating Temper on ${SSH_HOST} (${BRANCH}, port ${PORT})"
+  run_ssh "bash -s" -- "$APP_DIR" "$BRANCH" "$PORT" <<'REMOTE'
 set -euo pipefail
-APP_DIR="$1"; BRANCH="$2"; DOMAIN="$3"
+APP_DIR="$1"; BRANCH="$2"; PORT="$3"
 cd "${APP_DIR}"
 
 PREV="$(git rev-parse --short HEAD)"
@@ -134,49 +195,69 @@ npm ci
 npm run build
 
 if [ -f ".env.local" ]; then set -a; source .env.local; set +a; fi
-pm2 startOrReload deploy/lightsail/ecosystem.config.cjs --update-env
-pm2 save
+export PORT="${PORT}"
 
-if [ -f "deploy/lightsail/Caddyfile" ]; then
-  sed "s/temper\.incepture\.dev/${DOMAIN}/g" deploy/lightsail/Caddyfile | sudo tee /etc/caddy/Caddyfile >/dev/null
-  sudo caddy validate --config /etc/caddy/Caddyfile >/dev/null
-  sudo systemctl reload caddy || true
+if pm2 describe temper-web >/dev/null 2>&1; then
+  pm2 reload temper-web --update-env
+else
+  pm2 start "${APP_DIR}/apps/web/node_modules/.bin/next" \
+    --name temper-web \
+    --cwd "${APP_DIR}/apps/web" \
+    --max-memory-restart 900M \
+    -- start -H 127.0.0.1 -p "${PORT}"
 fi
 
+if pm2 describe temper-worker >/dev/null 2>&1; then
+  pm2 reload temper-worker --update-env
+else
+  pm2 start "${APP_DIR}/apps/worker/dist/index.js" \
+    --name temper-worker \
+    --cwd "${APP_DIR}/apps/worker" \
+    --max-memory-restart 512M
+fi
+pm2 save
+
+# Note: /etc/caddy/Caddyfile is never touched on --update (append-only during --setup)
 for i in $(seq 1 20); do
-  curl -fsS http://127.0.0.1:3000/api/health && { echo ""; exit 0; }
+  curl -fsS "http://127.0.0.1:${PORT}/api/health" && { echo ""; exit 0; }
   sleep 0.5
 done
-echo "Health check failed!" >&2
+echo "Health check failed on port ${PORT}!" >&2
 exit 1
 REMOTE
 }
 
 cmd_env() {
   push_env "${1:-$LOCAL_ENV}" "true"
-  run_ssh "bash -s" -- "$APP_DIR" <<'REMOTE'
+  run_ssh "bash -s" -- "$APP_DIR" "$PORT" <<'REMOTE'
 set -euo pipefail
-cd "$1"
+APP_DIR="$1"; PORT="$2"
+cd "${APP_DIR}"
 set -a; source .env.local; set +a
-pm2 startOrReload deploy/lightsail/ecosystem.config.cjs --update-env
+export PORT="${PORT}"
+pm2 reload temper-web --update-env
+pm2 reload temper-worker --update-env
 pm2 save
-curl -fsS http://127.0.0.1:3000/api/health && echo ""
+curl -fsS "http://127.0.0.1:${PORT}/api/health" && echo ""
 REMOTE
 }
 
 cmd_status() {
-  run_ssh "bash -s" -- "$APP_DIR" "$DOMAIN" <<'REMOTE'
+  run_ssh "bash -s" -- "$APP_DIR" "$DOMAIN" "$PORT" <<'REMOTE'
 set -euo pipefail
-APP_DIR="$1"; DOMAIN="$2"
+APP_DIR="$1"; DOMAIN="$2"; PORT="$3"
 echo "==> Commit:  $(git -C "${APP_DIR}" log -n 1 --oneline 2>/dev/null || echo 'not installed')"
 echo "==> Caddy:   $(sudo systemctl is-active caddy 2>/dev/null || echo 'inactive')"
+echo "==> Port:    127.0.0.1:${PORT}"
 echo "==> Disk:    $(df -h / | awk 'NR==2 {print $3 "/" $2 " (" $5 ")"}')"
 echo "==> Memory:  $(free -h | awk 'NR==2 {print $3 "/" $2}')"
 echo ""
-pm2 status || true
+pm2 describe temper-web 2>/dev/null | grep -E "status|uptime|memory|restarts" || echo "temper-web: not running"
+echo "---"
+pm2 describe temper-worker 2>/dev/null | grep -E "status|uptime|memory|restarts" || echo "temper-worker: not running"
 echo ""
-echo "==> Health:  $(curl -sS http://127.0.0.1:3000/api/health || echo 'UNREACHABLE')"
-echo "==> Webhook: $(curl -sS http://127.0.0.1:3000/api/webhook/tv | head -c 220 || echo 'UNREACHABLE')"
+echo "==> Health:  $(curl -sS "http://127.0.0.1:${PORT}/api/health" || echo 'UNREACHABLE')"
+echo "==> Webhook: $(curl -sS "http://127.0.0.1:${PORT}/api/webhook/tv" | head -c 220 || echo 'UNREACHABLE')"
 echo "==> HTTPS:   $(curl -sS --max-time 5 "https://${DOMAIN}/api/health" || echo 'PENDING')"
 REMOTE
 }
@@ -186,12 +267,12 @@ cmd_logs() {
     web)    run_ssh -t "pm2 logs temper-web --lines 100" ;;
     worker) run_ssh -t "pm2 logs temper-worker --lines 100" ;;
     caddy)  run_ssh -t "sudo journalctl -u caddy -n 100 -f" ;;
-    *)      run_ssh -t "pm2 logs --lines 100" ;;
+    *)      run_ssh -t "pm2 logs temper-web temper-worker --lines 100" ;;
   esac
 }
 
 cmd_restart() {
-  run_ssh "pm2 restart all --update-env && sudo systemctl reload caddy"
+  run_ssh "pm2 restart temper-web temper-worker --update-env"
 }
 
 cmd_backup() {
@@ -224,15 +305,18 @@ REMOTE
 cmd_rollback() {
   local target="${1:-HEAD~1}"
   echo "==> Rolling back ${SSH_HOST} to ${target}"
-  run_ssh "bash -s" -- "$APP_DIR" "$target" <<'REMOTE'
+  run_ssh "bash -s" -- "$APP_DIR" "$target" "$PORT" <<'REMOTE'
 set -euo pipefail
-cd "$1"
-git checkout "$2"
+APP_DIR="$1"; TARGET="$2"; PORT="$3"
+cd "${APP_DIR}"
+git checkout "${TARGET}"
 npm ci && npm run build
 if [ -f ".env.local" ]; then set -a; source .env.local; set +a; fi
-pm2 startOrReload deploy/lightsail/ecosystem.config.cjs --update-env
+export PORT="${PORT}"
+pm2 reload temper-web --update-env
+pm2 reload temper-worker --update-env
 pm2 save
-curl -fsS http://127.0.0.1:3000/api/health && echo ""
+curl -fsS "http://127.0.0.1:${PORT}/api/health" && echo ""
 REMOTE
 }
 
