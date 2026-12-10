@@ -133,7 +133,7 @@ export PORT="${PORT}"
 if pm2 describe temper-web >/dev/null 2>&1; then
   pm2 delete temper-web >/dev/null 2>&1 || true
 fi
-pm2 start "${APP_DIR}/apps/web/node_modules/.bin/next" \
+pm2 start "$([ -x "${APP_DIR}/node_modules/.bin/next" ] && echo "${APP_DIR}/node_modules/.bin/next" || echo "${APP_DIR}/apps/web/node_modules/.bin/next")" \
   --name temper-web \
   --cwd "${APP_DIR}/apps/web" \
   --max-memory-restart 900M \
@@ -230,7 +230,7 @@ export PORT="${PORT}"
 if pm2 describe temper-web >/dev/null 2>&1; then
   pm2 reload temper-web --update-env
 else
-  pm2 start "${APP_DIR}/apps/web/node_modules/.bin/next" \
+  pm2 start "$([ -x "${APP_DIR}/node_modules/.bin/next" ] && echo "${APP_DIR}/node_modules/.bin/next" || echo "${APP_DIR}/apps/web/node_modules/.bin/next")" \
     --name temper-web \
     --cwd "${APP_DIR}/apps/web" \
     --max-memory-restart 900M \
