@@ -172,3 +172,15 @@ This file is the permanent, append-only institutional memory for all agents work
 - **Long-Tail Solana Pool Search (`apps/web/src/components/PineTerminal.tsx`):**
   - Wired `GET /api/pools?query=<q>` (`MarketDataClient.searchSolanaPools()`) and direct base58 Solana pool address paste into the Pine Terminal Control Bar so any user can search CoinGecko's onchain Solana pool index or paste any Solana pool address to backtest and gate-check against real history & liquidity.
 - **Verification:** `npm run clean && npm run build && npm run typecheck && npm test` passed (`3/3` root + OpSec guard, `24/24` `@temper/core` tests including `VersionedTransaction.deserialize()` round-trip verification).
+
+### 2026-12-10 — Chart Precision (SOL/BONK) & Site-Wide Liquid Glass Search (`fix/chart-precision-and-liquid-glass-search`)
+- **Fixed SOL / Long-Tail Chart Quality (`packages/core/src/market-data/registry.ts`, `packages/core/src/market-data/client.ts`):**
+  - Sorted `filterEligibleSolanaPools()` by `volume24hUsd` descending (with `reserveInUsd` tie-break) so searching `"SOL"` or `"BONK"` returns the active, tight-spread primary market instead of wide-spread stagnant-TVL pools that produce bid-ask bounce barcodes.
+  - Added `currency=usd&token=base&include_empty_intervals=true` and timestamp deduplication to `MarketDataClient.getPoolOhlcv()` so candles form a continuous TradingView time axis with no multi-day gaps.
+- **Fixed Sub-Penny Token Precision (`apps/web/src/components/TemperChart.tsx`, `packages/core/src/pine/runner.ts`):**
+  - Added dynamic `computePriceFormat(bars)` (up to 9 decimals / `1e-9` minMove) applied to both `CandlestickSeries` and Pine `LineSeries` overlays so BONK (`~$0.000018`) displays real prices instead of `0.00`, and fixed `safeClose` clamping in intrabar range bps.
+  - Added automatic power-of-10 sub-dollar price scaling in `runPineBacktest()` so `OpenPineScript`'s default `0.01` mintick no longer zeroes out `entryPrice`, `exitPrice`, or `netProfit` on sub-penny tokens (verified with BONK regression test).
+- **Site-Wide Liquid Glass Search (`apps/web/src/components/ui/glass-search.tsx`, `PineTerminal.tsx`, `sidebar.tsx`, `MarketsGlassSearch.tsx`, `/app/markets`, `/app/page.tsx`):**
+  - Built multi-layer `<GlassSearch />` inspired by `liquidglass.onemorethink.dev/docs/search` (single frosted glass capsule, pointer-tracking specular rim, budding layer droplets, smooth `tempo="quick"` expanding glass results sheet, `AbortController` async search, full keyboard combobox ARIA).
+  - Wired `<GlassSearch />` into the Pine Terminal pool search, App Shell Sidebar (Pages + live Solana Pools), and `/app/markets`, plus `?pool=<address>` deep-linking in `/app/page.tsx`.
+- **Verification:** `npm run clean && npm run build && npm run typecheck && npm test` passed (`3/3` root + OpSec guard, `25/25` `@temper/core` tests).
