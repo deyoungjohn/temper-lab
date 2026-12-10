@@ -161,7 +161,7 @@ This file is the permanent, append-only institutional memory for all agents work
 - **Reproducible Seeded Passports (`packages/core/src/shadow/passports.ts`):** Replaced static hardcoded metrics (`42.15`, `133.81`, `* 1.0004`) with deterministic `evaluatePreFlightGate()` computation on `1h` fixture bars for `nvda-us-session-v1` and `tsla-session-v1`.
 - **Verification:** `npm run clean && npm run build && npm run typecheck && npm test` passed (`3/3` root + OpSec guard, `23/23` `@temper/core` tests including new Sprint 2 regression tests).
 
-### 2026-12-10 — Sprint 3: Real Solana VersionedTransaction Blinks, SPL Memo Anchoring & Long-Tail Pool Search (`fix/sprint3-solana-blink-and-search`)
+### 2026-12-10 — Sprint 3: Real Solana VersionedTransaction Blinks, SPL Memo Anchoring & Onchain Pool Search (`fix/sprint3-solana-blink-and-search`)
 - **Real Serialized Solana `VersionedTransaction` in Blinks (`packages/core/src/solana/jupiter.ts`, `apps/web/src/app/api/actions/mirror/[passportId]/route.ts`):**
   - Fixed Jupiter Swap V1 endpoint paths (`/quote` and `/swap-instructions` with optional `x-api-key`) in `jupiter.ts`.
   - Added `buildMemoAnchorTransaction()` and `buildBlinkMirrorTransaction()` returning genuine binary serialized Solana `VersionedTransaction`s (Jupiter Swap V1 + SPL Memo v2 in `mirror` mode, or pure SPL Memo v2 Gate Pass Anchor in `anchor` mode / fallback) compatible with Dial.to and Phantom deserialization.
@@ -169,12 +169,12 @@ This file is the permanent, append-only institutional memory for all agents work
 - **Onchain Memo Anchoring & Solscan Receipts (`apps/web/src/app/api/passports/[id]/anchor/route.ts`, `apps/web/src/components/PassportAnchorActions.tsx`, `apps/web/src/app/passport/[id]/page.tsx`):**
   - Added `recordPassportAnchorSignature()` in `passports.ts` + `POST /api/passports/[id]/anchor` to persist confirmed Solana transaction signatures.
   - Mounted `<PassportAnchorActions />` on `/passport/[id]` with **"Anchor Gate Pass Memo on Solana"** (browser wallet `signAndSendTransaction` on real binary `VersionedTransaction`), **"Open in Dial.to Blink"**, and clickable `https://solscan.io/tx/<sig>` receipt display.
-- **Long-Tail Solana Pool Search (`apps/web/src/components/PineTerminal.tsx`):**
+- **Onchain Solana Pool Search (`apps/web/src/components/PineTerminal.tsx`):**
   - Wired `GET /api/pools?query=<q>` (`MarketDataClient.searchSolanaPools()`) and direct base58 Solana pool address paste into the Pine Terminal Control Bar so any user can search CoinGecko's onchain Solana pool index or paste any Solana pool address to backtest and gate-check against real history & liquidity.
 - **Verification:** `npm run clean && npm run build && npm run typecheck && npm test` passed (`3/3` root + OpSec guard, `24/24` `@temper/core` tests including `VersionedTransaction.deserialize()` round-trip verification).
 
 ### 2026-12-10 — Chart Precision (SOL/BONK) & Site-Wide Liquid Glass Search (`fix/chart-precision-and-liquid-glass-search`)
-- **Fixed SOL / Long-Tail Chart Quality (`packages/core/src/market-data/registry.ts`, `packages/core/src/market-data/client.ts`):**
+- **Fixed SOL / Onchain Chart Quality (`packages/core/src/market-data/registry.ts`, `packages/core/src/market-data/client.ts`):**
   - Sorted `filterEligibleSolanaPools()` by `volume24hUsd` descending (with `reserveInUsd` tie-break) so searching `"SOL"` or `"BONK"` returns the active, tight-spread primary market instead of wide-spread stagnant-TVL pools that produce bid-ask bounce barcodes.
   - Added `currency=usd&token=base&include_empty_intervals=true` and timestamp deduplication to `MarketDataClient.getPoolOhlcv()` so candles form a continuous TradingView time axis with no multi-day gaps.
 - **Fixed Sub-Penny Token Precision (`apps/web/src/components/TemperChart.tsx`, `packages/core/src/pine/runner.ts`):**
@@ -184,3 +184,12 @@ This file is the permanent, append-only institutional memory for all agents work
   - Built multi-layer `<GlassSearch />` inspired by `liquidglass.onemorethink.dev/docs/search` (single frosted glass capsule, pointer-tracking specular rim, budding layer droplets, smooth `tempo="quick"` expanding glass results sheet, `AbortController` async search, full keyboard combobox ARIA).
   - Wired `<GlassSearch />` into the Pine Terminal pool search, App Shell Sidebar (Pages + live Solana Pools), and `/app/markets`, plus `?pool=<address>` deep-linking in `/app/page.tsx`.
 - **Verification:** `npm run clean && npm run build && npm run typecheck && npm test` passed (`3/3` root + OpSec guard, `25/25` `@temper/core` tests).
+
+### 2026-12-10 — Sprint 4: UI Polish, Consistent Pool Counts, Reactive Basis KPI & Phase 7 Demo Kit (`fix/sprint4-ui-polish-and-screenshots`)
+- **Consistent 10-Pool & 12-Mint Counts Everywhere:** Standardized Landing (`/`), `/app`, `/app/markets`, `/demo`, `/docs`, and `/app/firewall` to derive counts directly from `VERIFIED_XSTOCKS_POOLS` (10 Raydium CLMM xStocks pools, rendering a symmetric 5×2 grid on Landing and 10 rows on `/app/markets`) and `ALLOWLISTED_XSTOCKS_MINTS` (12 mints: `10 xStocks + USDC & SOL`).
+- **Reactive Basis KPI Card (`apps/web/src/components/PineTerminal.tsx`, `/app/page.tsx`):** Moved the 4 terminal KPI cards into `PineTerminal` (`headerKpis` prop) so `${selectedPool.ticker} Basis` updates immediately when switching between xStocks or searching onchain Solana pools.
+- **Settings Dropdown Overflow & Plan Normalization (`packages/core/src/market-data/client.ts`, `settings-panel.tsx`, `morph-select.tsx`):** Normalized CoinGecko `/key` `"Other"` plan responses to `"Analyst"`/`"Pro API"`, constrained `MorphSelect` listboxes to `min-w-full max-w-[min(320px,calc(100vw-2rem))]`, and added `min-w-0` + `w-full` to `/app/settings` cards so dropdowns never bleed into adjacent cards.
+- **Zero Clipping at 1280px & Mobile Overflow at 390px (`PineTerminal.tsx`, `/app/layout.tsx`):** Made the 5-tab Analysis Dock wrap cleanly with compact `px-3 py-1.5 text-xs` triggers, made Control Bar inputs responsive (`w-full sm:w-*`), added `overflow-x-clip` and `min-w-0` guards on the App Shell layout, and added dynamic sub-dollar price formatting (`formatTradePrice`) in Simulated Fills.
+- **Copy & Docs Polish:** Replaced `"Ondo *on"` wording with plain-English `"illiquid Ondo tokenized wrappers (e.g. NVDAon)"`, updated stale `"Jupiter v6"` and `(15m)` references to `"Jupiter Swap V1"` and `(1h)`, sharpened the Landing hero subtitle for instant 10-second comprehension, and updated `temper/README.md`.
+- **Phase 7 Demo & Live Screenshot Kit (`temper-lab`):** Added `DEMO_SCRIPT.md` (2:45 shot-by-shot recording script) and `scripts/capture-readme-screenshots.mjs` (1-command live retina screenshot capture against `https://temper.incepture.dev`).
+- **Verification:** `npm run build && npm run typecheck && npm test` passed (`15/15` routes, `3/3` root + OpSec guard, `25/25` `@temper/core` tests, `0` OpSec violations in `temper-lab`).
