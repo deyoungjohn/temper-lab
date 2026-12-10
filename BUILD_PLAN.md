@@ -133,11 +133,11 @@
 
 ---
 
-## Phase 6 — Deployment, Hardening, Visual Polish & Auditor-Proof README (Day 6 · Dec 14)
+## Phase 6 — Deployment, Hardening, Visual Polish & Auditor-Proof README (Day 6 · Dec 14) [COMPLETE]
 **Branch:** `feat/phase6-hardening-and-docs`
 
 ### Deliverables
-- Production deployment of `apps/web` (Vercel) and `apps/worker` (Fly.io / Railway).
+- Production deployment kit for `apps/web` + `apps/worker` side-by-side on AWS Lightsail (`pm2` + Caddy HTTPS for `temper.incepture.dev`).
 - Fresh `git clone` setup test from scratch.
 - Full secret audit (`git log -p` verified zero leaked API keys or private keys).
 - Complete auditor-proof `README.md` containing:

@@ -20,10 +20,10 @@ This file is the permanent, append-only institutional memory for all agents work
 ---
 
 ## Current Project State
-- **Active Phase:** Phase 5 — Shadow Mode Calibration, Strategy Passports, Blinks & Webhook Intake (Complete; ready for Phase 6)
+- **Active Phase:** Phase 6 — Deployment Hardening, AWS Lightsail Kit & Auditor-Proof README (Complete; ready for Phase 7)
 - **Target Release:** Solana xStocks Release (*Solana xStocks Trading & Risk Engine* — 100% single-track focus)
 - **Build Window:** v1 Sprint (Closes Target Release)
-- **Production Domain:** `temper.incepture.dev` (Vercel staging preview: `temper-puce.vercel.app`)
+- **Production Domain:** `temper.incepture.dev` (AWS Lightsail running `temper-web` + `temper-worker` via `pm2` behind Caddy HTTPS)
 - **API Plan:** Market Data Production Tier (500k monthly calls, 500 RPM, 10 WS, 100 subs/channel)
 - **Verified Primary xStocks Universe (Raydium CLMM):** `NVDAx/USDC`, `CRCLx/USDC`, `TSLAx/USDC`, `QQQx/USDC`, `SPYx/USDC`, `METAx/USDC`, `COINx/USDC`, `MSTRx/SOL` (secondary: `AMZNx/USDC`, `AAPLx/USDC`).
 
@@ -125,3 +125,14 @@ This file is the permanent, append-only institutional memory for all agents work
 - **TradingView Webhook Intake & Free Auditor Simulator (`POST /api/webhook/tv`, `ShadowWebhookPanel.tsx`):**
   - Zero-API-key outbound TradingView webhook receiver with optional self-generated `TEMPER_WEBHOOK_SECRET` verification, 1-click TradingView `alert_message` JSON generator, `"Simulate Live Alert (Clean)"` and `"Simulate +140 bps Breach"` buttons, `"Mint Shareable Passport"` button, and paginated Webhook Event Log (`<= 10` rows) in a 5th horizontal BeUI tab (`Shadow & Webhook`) in `PineTerminal`.
 - **Verification:** `npm run build`, `npm run typecheck`, `npm test` (3/3 root + OpSec guard, 22/22 `@temper/core` tests), live `next start` smoke tests (`HTTP 200` on `/passport/nvda-us-session-v1`, `/app/passports`, Blink `GET`/`POST`, `POST /api/webhook/tv` clean allow with 241-byte Memo v2 + `+140 bps` `BASIS_SPREAD_BREACH` block), and zero `MARKET_DATA_API_KEY` client leaks.
+
+### 2026-12-10 — Phase 6: AWS Lightsail Deployment Kit, Shared Live TradingView Feed & Auditor-Proof Docs (`feat/phase6-hardening-and-docs`)
+- **Dual-Mode TradingView Webhook Shared Feed (`GET /api/webhook/tv`, `ShadowWebhookPanel.tsx`):**
+  - Added a server-side 50-event ring buffer (`GET /api/webhook/tv`) returning `mode` (`LIVE_TRADINGVIEW` vs. `LOCAL_NO_SUB`), `liveEventCount`, and `events`. On the long-lived AWS Lightsail server, real TradingView Premium alerts push into the shared feed so every visitor sees live TradingView alerts (`LIVE TV` badge) without needing their own subscription, while local runs work out of the box with zero subscription via the built-in simulators.
+- **AWS Lightsail Production Deployment Kit (`deploy/lightsail/` + `/api/health`):**
+  - Added `ecosystem.config.cjs` (`pm2` running `temper-web` on port 3000 + `temper-worker` side-by-side), `Caddyfile` (automatic Let's Encrypt HTTPS for `temper.incepture.dev` with `/api/health` probes), `setup-lightsail.sh` (idempotent Ubuntu 22.04/24.04 bootstrap), and `GET /api/health`.
+- **Auditor-Proof Documentation & Hardening (`README.md`, `apps/web/src/components/marketing/docs-tabs.tsx`, `.env.example`):**
+  - Upgraded `README.md` with Two-Mode TradingView Webhook guide, zero-key Local Quick Start, AWS Lightsail setup, How Solana Onchain Telemetry API is Used, How Solana is Used, Enforced-by-Code vs. Measured Honesty Table, and full 11-route API Reference.
+  - Updated `/docs` (`DocsTabs`) with accurate Phase 1–6 API routes and a dedicated **Webhooks & Lightsail** tab.
+  - Updated `.env.example` with `TEMPER_WEBHOOK_SECRET` and Lightsail production URL notes.
+- **Verification:** `git log -p` secret audit clean (0 leaked keys), `npm run clean && npm run build && npm run typecheck && npm test` (3/3 root + OpSec guard, 22/22 `@temper/core` tests), live `next start` smoke test verifying `LIVE_TRADINGVIEW` shared feed (`LIVE_TV` event visible on `GET /api/webhook/tv`), `/api/health`, `/docs` (`HTTP 200`), zero client-bundle secret leaks, and 0 OpSec violations in `temper-lab`.
