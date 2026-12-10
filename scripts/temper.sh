@@ -70,6 +70,8 @@ cmd_setup() {
   echo "==> Bootstrapping Temper on ${SSH_HOST} (${DOMAIN} -> 127.0.0.1:${PORT})"
   run_ssh "bash -s" -- "$REPO_URL" "$APP_DIR" "$BRANCH" <<'REMOTE'
 set -euo pipefail
+[ -s "$HOME/.nvm/nvm.sh" ] && source "$HOME/.nvm/nvm.sh" || true
+export PATH="$HOME/.npm-global/bin:$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
 REPO_URL="$1"; APP_DIR="$2"; BRANCH="$3"
 
 if ! command -v node >/dev/null 2>&1 || [ "$(node -v | sed 's/^v//' | cut -d. -f1)" -lt 20 ]; then
@@ -77,7 +79,7 @@ if ! command -v node >/dev/null 2>&1 || [ "$(node -v | sed 's/^v//' | cut -d. -f
   sudo apt-get install -y nodejs
 fi
 command -v git >/dev/null 2>&1 || { sudo apt-get update && sudo apt-get install -y git; }
-command -v pm2 >/dev/null 2>&1 || sudo npm install -g pm2
+command -v pm2 >/dev/null 2>&1 || npm install -g pm2 || sudo npm install -g pm2
 if ! command -v caddy >/dev/null 2>&1; then
   sudo apt-get install -y debian-keyring debian-archive-keyring apt-transport-https curl
   curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | sudo gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
@@ -99,6 +101,8 @@ REMOTE
 
   run_ssh "bash -s" -- "$APP_DIR" "$DOMAIN" "$PORT" <<'REMOTE'
 set -euo pipefail
+[ -s "$HOME/.nvm/nvm.sh" ] && source "$HOME/.nvm/nvm.sh" || true
+export PATH="$HOME/.npm-global/bin:$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
 APP_DIR="$1"; DOMAIN="$2"; PORT="$3"
 cd "${APP_DIR}"
 [ -f ".env.local" ] || { cp .env.example .env.local && chmod 600 .env.local; }
@@ -181,6 +185,8 @@ cmd_update() {
   echo "==> Updating Temper on ${SSH_HOST} (${BRANCH}, port ${PORT})"
   run_ssh "bash -s" -- "$APP_DIR" "$BRANCH" "$PORT" <<'REMOTE'
 set -euo pipefail
+[ -s "$HOME/.nvm/nvm.sh" ] && source "$HOME/.nvm/nvm.sh" || true
+export PATH="$HOME/.npm-global/bin:$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
 APP_DIR="$1"; BRANCH="$2"; PORT="$3"
 cd "${APP_DIR}"
 
@@ -231,6 +237,8 @@ cmd_env() {
   push_env "${1:-$LOCAL_ENV}" "true"
   run_ssh "bash -s" -- "$APP_DIR" "$PORT" <<'REMOTE'
 set -euo pipefail
+[ -s "$HOME/.nvm/nvm.sh" ] && source "$HOME/.nvm/nvm.sh" || true
+export PATH="$HOME/.npm-global/bin:$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
 APP_DIR="$1"; PORT="$2"
 cd "${APP_DIR}"
 set -a; source .env.local; set +a
@@ -245,6 +253,8 @@ REMOTE
 cmd_status() {
   run_ssh "bash -s" -- "$APP_DIR" "$DOMAIN" "$PORT" <<'REMOTE'
 set -euo pipefail
+[ -s "$HOME/.nvm/nvm.sh" ] && source "$HOME/.nvm/nvm.sh" || true
+export PATH="$HOME/.npm-global/bin:$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
 APP_DIR="$1"; DOMAIN="$2"; PORT="$3"
 echo "==> Commit:  $(git -C "${APP_DIR}" log -n 1 --oneline 2>/dev/null || echo 'not installed')"
 echo "==> Caddy:   $(sudo systemctl is-active caddy 2>/dev/null || echo 'inactive')"
@@ -282,6 +292,8 @@ cmd_backup() {
   echo "==> Creating backup ${archive} on ${SSH_HOST}"
   run_ssh "bash -s" -- "$APP_DIR" "$BACKUP_DIR" "$archive" <<'REMOTE'
 set -euo pipefail
+[ -s "$HOME/.nvm/nvm.sh" ] && source "$HOME/.nvm/nvm.sh" || true
+export PATH="$HOME/.npm-global/bin:$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
 APP_DIR="$1"; BACKUP_DIR="$2"; ARCHIVE="$3"
 sudo mkdir -p "${BACKUP_DIR}" && sudo chown -R "$USER:$USER" "${BACKUP_DIR}"
 STAGE="$(mktemp -d)"; trap 'rm -rf "$STAGE"' EXIT
@@ -307,6 +319,8 @@ cmd_rollback() {
   echo "==> Rolling back ${SSH_HOST} to ${target}"
   run_ssh "bash -s" -- "$APP_DIR" "$target" "$PORT" <<'REMOTE'
 set -euo pipefail
+[ -s "$HOME/.nvm/nvm.sh" ] && source "$HOME/.nvm/nvm.sh" || true
+export PATH="$HOME/.npm-global/bin:$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
 APP_DIR="$1"; TARGET="$2"; PORT="$3"
 cd "${APP_DIR}"
 git checkout "${TARGET}"
