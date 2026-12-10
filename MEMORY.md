@@ -136,3 +136,18 @@ This file is the permanent, append-only institutional memory for all agents work
   - Updated `/docs` (`DocsTabs`) with accurate Phase 1–6 API routes and a dedicated **Webhooks & Lightsail** tab.
   - Updated `.env.example` with `TEMPER_WEBHOOK_SECRET` and Lightsail production URL notes.
 - **Verification:** `git log -p` secret audit clean (0 leaked keys), `npm run clean && npm run build && npm run typecheck && npm test` (3/3 root + OpSec guard, 22/22 `@temper/core` tests), live `next start` smoke test verifying `LIVE_TRADINGVIEW` shared feed (`LIVE_TV` event visible on `GET /api/webhook/tv`), `/api/health`, `/docs` (`HTTP 200`), zero client-bundle secret leaks, and 0 OpSec violations in `temper-lab`.
+
+### 2026-12-10 — Lightsail Production Go-Live & Sprint 1 Review Remediation (`fix/sprint1-real-math`)
+- **Production Deployment Live:** `https://temper.incepture.dev` live on AWS Lightsail (`18.169.164.10`, Caddy Let's Encrypt HTTPS proxying `127.0.0.1:3040`, `pm2` running `temper-web` + `temper-worker`, CoinGecko Analyst 500k credits active, `LIVE_TRADINGVIEW` webhook mode active, 11/11 UI routes `HTTP 200`).
+- **4-Sprint Remediation Plan (from senior engineer review):**
+  - CoinGecko attribution explicitly deferred to **Monday, Dec 14, 2026 at 09:00 PST** (reminder scheduled).
+  - **Sprint 1 (Complete — `fix/sprint1-real-math`, `b4555ab`):** Eliminated all synthetic/fabricated math:
+    - Replaced broken `/simple/price?ids=nvdax` in `MarketDataClient.getBasisSnapshot()` with official **Pyth Hermes** US equity oracle feeds (`Equity.US.NVDA/USD`, `TSLA`, `QQQ`, `SPY`, `META`, `COIN`, `AMZN`, `AAPL`) + CoinGecko `/simple/token_price/solana` fallback using verified `ALLOWLISTED_XSTOCKS_MINTS`.
+    - Migrated Jupiter client & CLMM depth ladder from sunsetted `quote-api.jup.ag/v6/quote` to **Jupiter Swap V1** (`https://api.jup.ag/swap/v1/quote` & `/swap-instructions`, optional `JUPITER_API_KEY` header) and wired live pool `reserveInUsd` into offline fallback.
+    - Replaced fabricated `+36`/`+4.5` bps spread in `POST /api/webhook/tv` with live `fetchJupiterQuote()` slippage (falling back to `interpolateSlippageBps()`).
+    - Deleted synthetic `Math.sin`/`Math.cos` basis wave in `TemperChart.tsx` (now plots real OHLCV intrabar range/volatility in bps) and deleted hardcoded `+45`/`+12` bps offsets in `packages/core/src/gate/evaluator.ts` (now uses live anchor basis + off-hours open-to-prior-close gap dislocation).
+    - Converted `/app/markets` to a `force-dynamic` server component hydrating live `reserveInUsd` and `volume24hUsd` per pool.
+    - Verified `npm run clean && npm run build && npm run typecheck && npm test` (`3/3` root tests, `22/22` `@temper/core` tests, 0 OpSec violations).
+  - **Sprint 2 (Next):** Fix inverted flagship demo (default `1h` timeframe so 500 bars cover ~21 days / 3 weekends; verify Naive 24/7 fails holdout and US Session Guarded passes with real holdout trades; guard diagnostic diff against suggesting already-active filters).
+  - **Sprint 3:** Real serialized Solana `VersionedTransaction` + SPL Memo v2 in `POST /api/actions/mirror/[passportId]`, verifiable Solscan Memo receipt on `/passport/[id]`, and `searchSolanaPools()` wired into the terminal pool selector.
+  - **Sprint 4:** UI polish (`8` vs `10` pool count, sticky `NVDAx Basis` label, `/app/settings` dropdown overflow, tab clipping, `"Ondo *on"` wording) + README screenshots + Phase 7 demo script.
