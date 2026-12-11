@@ -198,8 +198,6 @@ if [ -n "$TEMPER_BUNDLE" ]; then
       BRANCH="bundle/${TEMPER_NAME%.bundle}"
     fi
 
-    git fetch "$TEMPER_BUNDLE" "$HEAD_REF:refs/heads/$BRANCH" --force
-
     SAFE_NAME="${BRANCH//\//-}"
     WT_PATH="$WORKTREE_ROOT/$SAFE_NAME"
     mkdir -p "$WORKTREE_ROOT"
@@ -207,9 +205,12 @@ if [ -n "$TEMPER_BUNDLE" ]; then
     if [ -d "$WT_PATH" ]; then
       git worktree remove --force "$WT_PATH"
     fi
+
+    git fetch "$TEMPER_BUNDLE" "$HEAD_REF:refs/heads/$BRANCH" --force
     git worktree add "$WT_PATH" "$BRANCH"
 
     cd "$WT_PATH"
+    git fetch origin --prune
     git push -u origin "$BRANCH" --force-with-lease
 
     PR_TITLE="$(git log -1 --pretty=%s)"
