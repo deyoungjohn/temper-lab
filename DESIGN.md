@@ -94,3 +94,8 @@ Use these descriptors when generating or iterating screens: *"TradingView-inspir
 - **Prompt Ingredient — Floating App Shell:** *"Design a collapsible left floating sidebar card on `#1E222D` with a spring-sliding `#2962FF` active pill, stable scrollbar gutter, and 3-layer main canvas (`PageHeader`, 4-column `KpiCard` strip, and `SectionCard` with spring pagination)."*
 
 *To sync with Google Stitch locally, copy this file to `.stitch/DESIGN.md`.*
+
+## Site-Wide UI Invariants
+- **Table Pagination (`<= 10` rows/page):** Every data table uses `MotionPagination` (`apps/web/src/components/motion/pagination.tsx`) capped at `<= 10` rows per page.
+- **Stepped Range Sliders:** Every range slider across the site uses `SteppedRangeSlider` (`apps/web/src/components/motion/stepped-range-slider.tsx`, inspired by `beui.dev/components/motion/range-slider/stepped`); raw `<input type="range">` is prohibited.
+- **Zero Button Arrows:** Never render directional arrow icons (`ArrowRight`, `ArrowLeft`, `ArrowUpRight`, `→`, `↗`) inside buttons or CTA links.
