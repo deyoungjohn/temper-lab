@@ -282,3 +282,8 @@ This file is the permanent, append-only institutional memory for all agents work
 - Removed silent fallback to seeded `nvda-us-session-v1` in `ShadowWebhookPanel.tsx`; the banner now honestly tells the user to pass the 7-Point Pre-Flight Gate first before minting a live passport, and adds a tooltip + `AgentProgress` loader to **Mint Shareable Passport**.
 - Added `"secret": "<YOUR_TEMPER_WEBHOOK_SECRET>"` to the TradingView Alert JSON Template and fixed singular/plural `TV ALERT` count.
 - Clearly badged all seeded passports (`passport.seeded === true`) as **Sample Reference** (with an explicit notice banner on `/passport/[id]`) and **Sample** in `/app/passports` (`PassportsTable`).
+
+### 2026-12-12 — Pre-Flight Outcome-Only Badge, Human Timestamps & Expandable Passports Table
+- Hid the Pre-Flight Gate status pill before evaluation (`PreFlightGatePanel.tsx`); **Allowed · Gate Pass (24h)** / **Execution Locked** now appears strictly as the outcome of a run (or **Locked · Script Edited** if edited after passing).
+- Replaced raw ISO timestamps (`2026-12-12T17:20:15.737Z`) across `PreFlightGatePanel`, `PineTerminal` Simulated Fills, and `PassportsTable` with `formatHumanDateTime()` (e.g., `Dec 12, 2026, 5:20 PM UTC`).
+- Upgraded `PassportsTable` (`/app/passports`) to smooth full-row expandable chevron accordions (`AnimatePresence` + `EASE_OUT`) housing **Open Public Page**, **Solana Blink JSON**, copyable Pool Address & Memo Tx, and human-readable Created timestamp, and shrunk the `Sample` tag to a subtle `8px` pill.
