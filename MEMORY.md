@@ -277,3 +277,8 @@ This file is the permanent, append-only institutional memory for all agents work
 - Removed all `dial.to` Blink links (service down) and added `dial.to` + `GATE_{` guards to `tests/ui-copy-hygiene.test.mjs`.
 - Enforced `<= 2` decimal places across all UI numeric displays (`formatUiNumber`, `formatUiUsd`, `formatCriterionValue`, `formatCriterionLimit`, `formatTradePrice`) while keeping full precision in backend/API math.
 - Fixed `PassportAnchorActions.tsx` re-anchoring bug: button locks to `"Anchored Onchain"` once `signature` is present, early-returns before wallet prompt, and checks `anchorRes.ok` / `409 Conflict` cleanly.
+
+### 2026-12-12 — Transparent Sample Passport Labels & Mint Unlock Guidance
+- Removed silent fallback to seeded `nvda-us-session-v1` in `ShadowWebhookPanel.tsx`; the banner now honestly tells the user to pass the 7-Point Pre-Flight Gate first before minting a live passport, and adds a tooltip + `AgentProgress` loader to **Mint Shareable Passport**.
+- Added `"secret": "<YOUR_TEMPER_WEBHOOK_SECRET>"` to the TradingView Alert JSON Template and fixed singular/plural `TV ALERT` count.
+- Clearly badged all seeded passports (`passport.seeded === true`) as **Sample Reference** (with an explicit notice banner on `/passport/[id]`) and **Sample** in `/app/passports` (`PassportsTable`).
