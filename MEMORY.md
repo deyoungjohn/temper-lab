@@ -287,3 +287,11 @@ This file is the permanent, append-only institutional memory for all agents work
 - Hid the Pre-Flight Gate status pill before evaluation (`PreFlightGatePanel.tsx`); **Allowed · Gate Pass (24h)** / **Execution Locked** now appears strictly as the outcome of a run (or **Locked · Script Edited** if edited after passing).
 - Replaced raw ISO timestamps (`2026-12-12T17:20:15.737Z`) across `PreFlightGatePanel`, `PineTerminal` Simulated Fills, and `PassportsTable` with `formatHumanDateTime()` (e.g., `Dec 12, 2026, 5:20 PM UTC`).
 - Upgraded `PassportsTable` (`/app/passports`) to smooth full-row expandable chevron accordions (`AnimatePresence` + `EASE_OUT`) housing **Open Public Page**, **Solana Blink JSON**, copyable Pool Address & Memo Tx, and human-readable Created timestamp, and shrunk the `Sample` tag to a subtle `8px` pill.
+
+### 2026-12-12 — Persistent Passports Store, Chained Firewall Violations, Fixed-Height Verdict & Property-Based Error Hygiene
+- Added atomic JSON disk persistence (`~/.temper-data/passports.json` with `/tmp` fallback) in `packages/core/src/shadow/passports.ts` so user-minted Strategy Passports and Solscan Memo anchor signatures survive `temper.sh --update` and `pm2 restart`.
+- Upgraded `evaluateRiskFirewall()` (`packages/core/src/firewall/guard.ts`) to evaluate ALL 6 pre-trade policy checks and return chained `violations[]` instead of short-circuiting on the first breach.
+- Pre-signed valid, expired, and edited-SHA Gate Passes in `apps/web/src/app/app/firewall/page.tsx` so clicking **Expired** triggers genuine `GATE_PASS_EXPIRED` instead of tampered signature.
+- Moved the Firewall Verdict Box directly below **Quick Scenarios** with fixed height (`h-[156px] overflow-y-auto`, zero layout shift) rendering all chained violations and BeUI `AgentProgress` while running.
+- Renamed `Pre-Flight` / `Pre-flight` → `Preflight` across all 13 UI files.
+- Cleaned all backend `GATE_PASS` error strings (`packages/core/src/gate/evaluator.ts`, `guard.ts`) and added a 100-iteration property-based runtime error-hygiene + violation-chaining test (`packages/core/src/tests/error-hygiene-property.test.ts`).
