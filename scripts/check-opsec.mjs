@@ -15,7 +15,7 @@ const BANNED_PATTERNS = [
   new RegExp(["disqualif", "ication"].join(""), "i"),
 ];
 
-const SKIP_DIRS = new Set([".git", "temper", "bundles", "worktrees", "node_modules"]);
+const SKIP_DIRS = new Set([".git", ".gemini", "temper", "bundles", "worktrees", "node_modules"]);
 
 function walkFiles(dir) {
   const out = [];
