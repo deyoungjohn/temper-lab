@@ -295,3 +295,9 @@ This file is the permanent, append-only institutional memory for all agents work
 - Moved the Firewall Verdict Box directly below **Quick Scenarios** with fixed height (`h-[156px] overflow-y-auto`, zero layout shift) rendering all chained violations and BeUI `AgentProgress` while running.
 - Renamed `Pre-Flight` / `Pre-flight` → `Preflight` across all 13 UI files.
 - Cleaned all backend `GATE_PASS` error strings (`packages/core/src/gate/evaluator.ts`, `guard.ts`) and added a 100-iteration property-based runtime error-hygiene + violation-chaining test (`packages/core/src/tests/error-hygiene-property.test.ts`).
+
+## 2026-12-12 — Honest Closed-Market Preflight Gate & 1d Session Fix
+- Upgraded Preflight Gate Criterion #6 from narrow `Weekend Loss Share <= 40%` to `Closed-Market Trade Exposure <= 25%` (`MAX_CLOSED_MARKET_TRADE_SHARE_PCT`), catching unguarded 24/7 strategies executing fills while Nasdaq/NYSE is closed (overnight + weekend) regardless of whether those fills got lucky on a single weekend.
+- Fixed `classifyMarketRegime(ts, timeframe)` for `1d` daily bars (Mon–Fri `00:00 UTC` = regular trading days; Sat–Sun = `WEEKEND_CLOSED`) and aligned `US_MARKET_HOURS` to `14:00–21:00 UTC` across `basis.ts`, `us-session-guarded`, and `applySessionVolumeFilterDiff()`.
+- Upgraded `us-session-guarded` and the 3-line patch to support `timeframe.isdaily` and active-trend entries (`fast > slow and strategy.position_size == 0`) so guarded strategies execute cleanly on `15m`, `1h`, and `1d` without starving to 0 trades on overnight crossovers.
+- Replaced residual `LOOKAHEAD_BIAS` raw code token in `evaluator.ts` diagnosis text with `lookahead bias`.
