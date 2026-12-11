@@ -217,6 +217,7 @@ cd "${APP_DIR}"
 
 PREV="$(git rev-parse --short HEAD)"
 git fetch origin "${BRANCH}"
+git checkout -- package-lock.json 2>/dev/null || true
 git checkout "${BRANCH}"
 git pull --ff-only origin "${BRANCH}"
 NEXT="$(git rev-parse --short HEAD)"
