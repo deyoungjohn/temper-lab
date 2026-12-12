@@ -308,3 +308,8 @@ This file is the permanent, append-only institutional memory for all agents work
 - **TradingView webhook hardening & disk persistence**: Persisted live webhook events atomically to `~/.temper-data/webhooks.json`, rejected unknown tickers with `400` instead of silently routing to `NVDAx`, and matched same-pool passports instead of cross-binding `nvda-us-session-v1`.
 - **Solana Blink 404 icon fix**: Pointed `buildSolanaActionMetadata` icon to `${origin}/icon.svg` instead of non-existent `/favicon.ico`.
 - **Frontend race-condition & crash guards**: Added monotonic `marketReqIdRef` + `res.ok` guards in `PineTerminal`, clean inline error banners in `PreFlightGatePanel` and `ShadowWebhookPanel`, `res.ok` guard in `ClmmDepthPanel`, stale `mintedPassport` reset on pool/timeframe/script changes, and `existingSignature` on `/api/passports/[id]/anchor` `409 Conflict`.
+
+## 2026-12-12 — Onchain Anchor Risk Firewall (`anchor/programs/temper-firewall`)
+- Scaffolded lean `temper_firewall` Solana Anchor program supporting BOTH `SOL (WSOL) -> <equity>` and `USDC -> <equity>` with zero hardcoded cluster mints (identical `.so` bytecode across localnet, Mainnet Fork, Devnet, and Mainnet).
+- Enforces onchain via Policy PDA (`["temper_policy", owner, policy_id]`): allowlisted funding mints (`USDC`, `WSOL`), allowlisted equity mints (up to 8), per-order & 24h daily USD spend caps, `.pine` SHA-256 binding, 1-click `revoke_policy` kill-switch, rent-reclaiming `close_policy`, and atomic ±75 bps basis check via native Solana `Ed25519SigVerify` signed CoinGecko price attestations (zero external oracle dependency).
+- Included full TypeScript Anchor test suite (`anchor/tests/temper-firewall.ts`) and Mainnet Fork / Devnet / Mainnet deployment guide (`anchor/README.md`).
