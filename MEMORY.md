@@ -313,3 +313,16 @@ This file is the permanent, append-only institutional memory for all agents work
 - Scaffolded lean `temper_firewall` Solana Anchor program supporting BOTH `SOL (WSOL) -> <equity>` and `USDC -> <equity>` with zero hardcoded cluster mints (identical `.so` bytecode across localnet, Mainnet Fork, Devnet, and Mainnet).
 - Enforces onchain via Policy PDA (`["temper_policy", owner, policy_id]`): allowlisted funding mints (`USDC`, `WSOL`), allowlisted equity mints (up to 8), per-order & 24h daily USD spend caps, `.pine` SHA-256 binding, 1-click `revoke_policy` kill-switch, rent-reclaiming `close_policy`, and atomic ±75 bps basis check via native Solana `Ed25519SigVerify` signed CoinGecko price attestations (zero external oracle dependency).
 - Included full TypeScript Anchor test suite (`anchor/tests/temper-firewall.ts`) and Mainnet Fork / Devnet / Mainnet deployment guide (`anchor/README.md`).
+
+### 2026-12-12 — Onchain Anchor Firewall (`1.2.1`), Phase 2 Automated Trading & Surfpool Mainnet Fork Verification
+- **Onchain Solana Anchor Program (`temper_firewall`, Program ID `CepDtkCzjkvJxqYqU4djbYaUG3auV8gdwjAWeZWSuwL4`):**
+  - Pinned Anchor `1.2.1`, defined `ED25519_PROGRAM_ID` / `SYSVAR_INSTRUCTIONS_ID` via `pubkey!(...)`, and parsed Solana's consensus `Instructions` sysvar directly with zero extra crate dependencies.
+  - Supports **both `SOL (WSOL) -> <equity>` and `USDC -> <equity>`** using signed 135-byte CoinGecko Ed25519 price attestations (zero Pyth dependency), per-order & 24h daily USD spend caps, `±bps` basis cap, allowlisted mints, `.pine` SHA-256 binding, and 1-click owner revoke/close.
+  - **6/6 Anchor tests passing** in 391ms on Surfpool (`anchor test`).
+- **Phase 2 Automated Trading (`@temper/core`, `apps/web`, `apps/worker`):**
+  - Added `.pine` file upload & drag-and-drop import in `PineCodeEditor` + `NVDAx Hourly DCA (US Market Hours)` preset (`4` presets total, `38/38` core tests, workspace `typecheck`, `next build`, and `6/6` OpSec/UI hygiene tests passing).
+  - Built pure `@solana/web3.js` firewall SDK (`packages/core/src/solana/firewall-program.ts`) for atomic `initialize_policy` + WSOL wrap / SPL `Approve` setup transactions and compact atomic swaps (`maxAccounts: 24`, `wrapAndUnwrapSol: false` for pre-wrapped WSOL, under Solana's 1,232-byte packet limit).
+  - Built AES-256-GCM encrypted bot store (`~/.temper-data/bots.json`), `/api/bots` + `/api/bots/[id]` + `/api/bots/[id]/tick` routes, `DeployLiveBotPanel` UI (`Automated Trading` tab in `PineTerminal`), and `apps/worker` automated polling loop.
+- **Surfpool Mainnet Fork Verification:**
+  - Confirmed `initialize_policy` + WSOL wrap + SPL `Approve` onchain against real cloned Mainnet `NVDAx` (Token-2022) and `temper_firewall`.
+  - Fixed `updateBotStatus` partial-PATCH `undefined` overwrite bug, fixed `@solana/web3.js` resolution in `scripts/test-mainnet-fork-swap.mjs`, optimized atomic swap under 1,232 bytes, and anchored `attestedAtUnix` to Solana cluster `getBlockTime(slot)` so `StalePriceAttestation` never triggers on local forks or clock-skewed VPS nodes.
